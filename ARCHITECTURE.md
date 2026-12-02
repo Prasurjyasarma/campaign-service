@@ -1,662 +1,699 @@
-# Architecture – Northside Noodle Campaign Service
+# ARCHITECTURE.md — Northside Noodle Campaign Service
 
 ## 1. Overview
 
-The application will be a local backend service built using TypeScript and Node.js.
+The application converts a brand's natural-language campaign brief and existing brand profile into campaign drafts that can be validated, previewed and launched.
 
-Its purpose is to convert a brand's natural-language campaign brief into structured campaign drafts using the brand profile, validate those drafts, calculate budget and goal contributions, and safely launch approved campaigns.
+The system must preserve all values and instructions provided by the brand, identify assumptions, validate campaign rules, calculate budget and goal contributions, and ensure that launched campaigns match the approved drafts.
 
-The application will follow a modular monolith architecture. Each responsibility will be separated into its own module, while everything runs within a single application.
+The application has two main parts:
 
-The initial implementation will use a fixture-based extractor. The extractor will sit behind an interface so that a real LLM-based implementation can be introduced later without changing the rest of the application.
+- **Frontend:** A small interface built using HTML, CSS and vanilla JavaScript.
+- **Backend:** A Node.js and TypeScript application using Express.
 
-### Technology Choices
+The frontend and backend are maintained in separate folders. The Express application serves the frontend's static files and handles the backend API requests. This allows the complete application to run using one startup command.
+
+### Technology choices
 
 | Component | Technology | Purpose |
 |---|---|---|
-| Runtime | Node.js | Application runtime |
-| Language | TypeScript | Type safety |
-| HTTP framework | Express | REST API |
+| Runtime | Node.js | Runs the backend |
+| Language | TypeScript | Typed backend implementation |
+| HTTP framework | Express | API endpoints and static frontend hosting |
+| Frontend | HTML, CSS, JavaScript | Simple campaign management interface |
 | Validation | Zod | Request and data validation |
-| Database | SQLite | Local persistence |
+| Database | SQLite | Persistent local storage |
+| SQLite driver | better-sqlite3 | Database access |
+| Date handling | date-fns, date-fns-tz | Date and timezone calculations |
 | Testing | Vitest | Unit and integration tests |
-| API testing | Supertest | HTTP endpoint testing |
+| HTTP testing | Supertest | API endpoint tests |
 
-No external API keys, hosted services, or cloud infrastructure will be required.
+The extractor will be implemented behind an interface. The required implementation will use the supplied fixture, without depending on an external LLM or API key.
 
 ---
 
-## 2. Component Architecture
+## 2. High-Level Architecture
 
-The application will be divided into the following components:
+The application follows a modular monolith approach. The frontend communicates with the backend over HTTP, while the backend contains the business logic and data access responsibilities.
 
-- **API Layer:** Accepts HTTP requests and returns responses.
-- **Build Service:** Creates and manages campaign build requests.
-- **Extractor:** Converts the natural-language brief into structured information.
-- **Planner:** Combines extracted information with the brand profile to create campaign drafts.
-- **Validator:** Checks campaign drafts against business rules.
-- **Budget Calculator:** Calculates reserved money, expected spend, and remaining budget.
-- **Goal Calculator:** Calculates expected contributions toward monthly goals.
-- **Build Worker:** Processes potentially slow extraction and draft generation in the background.
-- **Repositories:** Handle database operations for builds, drafts, and campaigns.
-- **Launch Service:** Validates and launches approved drafts safely.
-
-### Component Diagram
+### Component diagram
 
 ```mermaid
 flowchart TD
-    Client[API Client]
+    User[Brand User]
 
-    subgraph Application[Node.js Application]
-        API[Express API Layer]
+    subgraph Application
+        Frontend[Frontend<br/>HTML + CSS + JavaScript]
+        Express[Express Application]
 
-        subgraph Services[Business Services]
-            BS[Build Service]
-            PS[Planner Service]
-            VS[Validator]
-            BUD[Budget Calculator]
-            GC[Goal Calculator]
-            LS[Launch Service]
-        end
+        API[API Routes]
+        Static[Static File Hosting]
 
-        Worker[Background Build Worker]
-        EX[Extractor Interface]
-        FIX[Fixture Extractor]
+        Build[Build Service]
+        Worker[Background Worker]
+        Extractor[Extractor Interface]
+        Fixture[Fixture Extractor]
 
-        subgraph Data[Persistence Layer]
-            BR[Build Repository]
-            DR[Draft Repository]
-            CR[Campaign Repository]
-        end
+        Planner[Campaign Planner]
+        Validator[Campaign Validator]
+        Budget[Budget Calculator]
+        Goals[Goal Calculator]
+        Launch[Launch Service]
+
+        Repositories[Repositories]
+        DB[(SQLite Database)]
     end
 
-    DB[(SQLite Database)]
+    User --> Frontend
+    Frontend -->|HTTP / JSON| Express
+    Express --> Static
+    Express --> API
 
-    Client --> API
-    API --> BS
-    API --> LS
+    API --> Build
+    API --> Launch
 
-    BS --> BR
-    BS --> Worker
+    Build --> Worker
+    Worker --> Extractor
+    Extractor --> Fixture
+    Worker --> Planner
 
-    Worker --> EX
-    EX --> FIX
-    Worker --> PS
+    Planner --> Validator
+    Planner --> Budget
+    Planner --> Goals
 
-    PS --> VS
-    PS --> BUD
-    PS --> GC
-
-    Worker --> DR
-
-    LS --> VS
-    LS --> DR
-    LS --> CR
-
-    BR --> DB
-    DR --> DB
-    CR --> DB
+    Build --> Repositories
+    Launch --> Repositories
+    Repositories --> DB
 ```
+
+### Responsibilities
+
+- **Frontend:** Collects campaign briefs and displays build status, drafts, validation results, budget information and launch results.
+- **Express application:** Serves frontend files and exposes the HTTP API.
+- **API routes:** Accept requests and return appropriate responses.
+- **Build service:** Coordinates the campaign draft generation workflow.
+- **Background worker:** Handles extraction and draft generation without blocking the initial API request.
+- **Extractor:** Converts the brief into structured information.
+- **Planner:** Combines extracted information with the brand profile to create drafts.
+- **Validator:** Checks campaign rules and draft validity.
+- **Budget calculator:** Calculates reserved money, expected spend and remaining budget.
+- **Goal calculator:** Calculates planned contributions toward monthly goals.
+- **Launch service:** Creates campaigns from approved drafts while enforcing idempotency.
+- **Repositories:** Handle database operations.
+- **SQLite:** Stores builds, drafts and launched campaigns.
 
 ---
 
-## 3. Data Model
+## 3. Project Structure
 
-The application will initially use three primary entities: Build, Draft, and Campaign.
+```text
+northside-campaign-service/
+│
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   │   └── database.ts
+│   │   │
+│   │   ├── routes/
+│   │   │   ├── build.routes.ts
+│   │   │   ├── draft.routes.ts
+│   │   │   └── campaign.routes.ts
+│   │   │
+│   │   ├── services/
+│   │   │   ├── build.service.ts
+│   │   │   ├── planner.service.ts
+│   │   │   ├── budget.service.ts
+│   │   │   ├── goal.service.ts
+│   │   │   └── launch.service.ts
+│   │   │
+│   │   ├── extractors/
+│   │   │   ├── extractor.interface.ts
+│   │   │   └── fixture.extractor.ts
+│   │   │
+│   │   ├── validators/
+│   │   │   └── campaign.validator.ts
+│   │   │
+│   │   ├── workers/
+│   │   │   └── build.worker.ts
+│   │   │
+│   │   ├── repositories/
+│   │   │   ├── build.repository.ts
+│   │   │   ├── draft.repository.ts
+│   │   │   └── campaign.repository.ts
+│   │   │
+│   │   ├── models/
+│   │   │   └── campaign.types.ts
+│   │   │
+│   │   └── app.ts
+│   │
+│   ├── tests/
+│   │   ├── unit/
+│   │   └── integration/
+│   │
+│   ├── fixtures/
+│   │   ├── profile.json
+│   │   ├── brief.txt
+│   │   └── extraction.json
+│   │
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── frontend/
+│   ├── index.html
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       └── app.js
+│
+├── UNDERSTANDING.md
+├── ARCHITECTURE.md
+├── CHANGES.md
+├── README.md
+└── package.json
+```
 
-### 3.1 Brand Profile
+The root `package.json` will provide the application startup and test commands. The backend package will contain the backend dependencies and scripts.
 
-The brand profile is provided through the existing fixture.
+The frontend will remain deliberately lightweight. No separate frontend framework or development server is required for the final application.
 
-It contains:
+---
+
+## 4. Frontend and Backend Communication
+
+The frontend communicates with the backend using HTTP requests and JSON responses.
+
+Express will serve the frontend files and expose the API under an `/api` path.
+
+Example:
+
+| Request | Purpose |
+|---|---|
+| `GET /` | Serve the frontend |
+| `POST /api/builds` | Submit a campaign brief |
+| `GET /api/builds/:id` | Retrieve build status |
+| `GET /api/builds/:id/drafts` | Retrieve drafts for a build |
+| `GET /api/drafts/:id` | Retrieve an individual draft |
+| `POST /api/drafts/:id/preview` | Preview and validate a draft |
+| `POST /api/drafts/:id/launch` | Launch an approved draft |
+| `GET /api/campaigns/:id` | Retrieve a launched campaign |
+
+The frontend will only display information and send requests. It will not independently calculate budgets, validate campaign rules or determine whether a campaign can be launched.
+
+All business decisions remain in the backend.
+
+### Application startup
+
+The application will be started from the repository root:
+
+```bash
+npm start
+```
+
+Express will serve the frontend and API from the same application.
+
+The user can then open:
+
+```text
+http://localhost:3000
+```
+
+This avoids the need to start separate frontend and backend servers and avoids cross-origin configuration for the normal local setup.
+
+---
+
+## 5. Data Model
+
+The main entities are Brand Profile, Build, Draft and Campaign.
+
+### Brand Profile
+
+Contains the supplied brand configuration:
 
 - Brand ID and name.
 - Timezone.
 - Enabled campaign types.
 - Locations and opening hours.
-- Products and their values.
+- Products and product values.
 - Monthly cash budget.
 - Monthly goals.
-- Default creator payments.
-- Default turnaround days.
+- Creator payment defaults.
+- UGC video defaults.
+- Turnaround defaults.
 - Completion rate.
 - Existing monthly commitments.
 
-The profile will be treated as the source of defaults and existing brand configuration.
+### Build
 
-### 3.2 Build
+Represents one request to generate campaign drafts.
 
-A Build represents one request to generate campaign drafts from a brand brief.
+Suggested fields:
 
-| Field | Description |
-|---|---|
-| id | Unique build identifier |
-| brandId | Brand associated with the build |
-| brief | Original natural-language brief |
-| status | processing, completed, or failed |
-| idempotencyKey | Identifies a retried request |
-| error | Failure details, if applicable |
-| createdAt | Build creation time |
-| updatedAt | Last update time |
+- `id`
+- `brandId`
+- `brief`
+- `status`
+- `idempotencyKey`
+- `error`
+- `createdAt`
+- `updatedAt`
 
-### 3.3 Draft
+Possible statuses:
 
-A Draft represents a proposed campaign generated from the brief.
+- `processing`
+- `completed`
+- `failed`
 
-| Field | Description |
-|---|---|
-| id | Unique draft identifier |
-| buildId | Parent build |
-| campaignType | in_store or ship_to_home |
-| creatorType | influencer or ugc |
-| spots | Maximum creators allowed |
-| payPerCreator | Payment per creator |
-| deliverables | Requested content deliverables |
-| location | Selected brand location, where applicable |
-| product | Selected product, where applicable |
-| turnaroundDays | Creator delivery period |
-| campaignMonth | Campaign month |
-| creativeGuidelines | Brand creative instructions |
-| event | Tasting-night event details |
-| cta | Exact requested call to action |
-| provenance | Source of each field |
-| assumptions | Values proposed by the service |
-| validation | Validation results |
-| budget | Budget calculations |
-| goalContribution | Expected goal contribution |
-| approvalStatus | Draft approval state |
+### Draft
 
-### 3.4 Campaign
+Represents a proposed campaign generated from the brief.
 
-A Campaign represents a successfully launched draft.
+Suggested fields:
 
-| Field | Description |
-|---|---|
-| id | Unique campaign identifier |
-| draftId | Original approved draft |
-| buildId | Parent build |
-| campaignData | Launched campaign values |
-| launchedAt | Launch timestamp |
+- `id`
+- `buildId`
+- `campaignType`
+- `creatorType`
+- `locationId`
+- `productId`
+- `spots`
+- `deliverables`
+- `payment`
+- `turnaroundDays`
+- `campaignStartDate`
+- `campaignEndDate`
+- `postingDates`
+- `creativeGuidelines`
+- `cta`
+- `provenance`
+- `assumptions`
+- `validationResults`
+- `budgetCalculation`
+- `goalContribution`
+- `status`
 
-The draft ID will have a uniqueness constraint in the campaign table to prevent multiple campaigns from being created from the same draft.
+### Campaign
+
+Represents a launched campaign.
+
+Suggested fields:
+
+- `id`
+- `draftId`
+- `brandId`
+- `campaignSnapshot`
+- `launchedAt`
+
+A unique constraint on `draftId` will prevent multiple campaigns from being created from the same draft.
 
 ---
 
-## 4. Build Flow
+## 6. Build Workflow
 
-A build request can take several seconds because extraction may take between 5 and 20 seconds.
+The extraction process may take between 5 and 20 seconds. The API must therefore return a response within 2 seconds rather than waiting for extraction to finish.
 
-However, the assignment requires every API request to receive a response within 2 seconds.
-
-For this reason, extraction and draft generation will run in the background.
-
-### Build Sequence
+### Build sequence
 
 ```mermaid
 sequenceDiagram
-    participant Client
+    participant User
+    participant Frontend
     participant API
-    participant BuildService
     participant Worker
     participant Extractor
     participant Planner
     participant Database
 
-    Client->>API: POST /builds
-    API->>BuildService: Create build
-    BuildService->>Database: Save build (processing)
-    BuildService-->>API: Build ID
-    API-->>Client: 202 Accepted
+    User->>Frontend: Submit campaign brief
+    Frontend->>API: POST /api/builds
+    API->>Database: Create processing build
+    API-->>Frontend: 202 Accepted + build ID
 
-    Worker->>Database: Fetch pending build
+    API->>Worker: Schedule build
     Worker->>Extractor: Extract brief
-    Extractor-->>Worker: Structured extraction
 
-    Worker->>Planner: Generate drafts
-    Planner->>Planner: Validate drafts
-    Planner->>Planner: Calculate budget
-    Planner->>Planner: Calculate goals
-
-    alt Successful build
-        Planner-->>Worker: Complete draft set
-        Worker->>Database: Save drafts and mark completed
-    else Failed extraction or processing
+    alt Extraction succeeds
+        Extractor-->>Worker: Structured extraction
+        Worker->>Planner: Generate drafts
+        Planner->>Planner: Validate and calculate
+        Planner->>Database: Save drafts and results
+        Worker->>Database: Mark build completed
+    else Extraction fails
+        Extractor-->>Worker: Error
         Worker->>Database: Mark build failed
+        Note over Database: No partial drafts saved
     end
+
+    loop Poll build status
+        Frontend->>API: GET /api/builds/:id
+        API-->>Frontend: Current build status
+    end
+
+    API-->>Frontend: Completed drafts or failure
 ```
 
-### Build Processing Steps
+### Processing steps
 
-1. The client submits the brand ID and campaign brief.
-2. The API creates a build with a processing status.
-3. The API returns HTTP 202 with the build ID.
-4. The background worker picks up the build.
-5. The extractor converts the brief into structured data.
-6. The planner combines the extraction output with the brand profile.
-7. The validator checks the generated drafts.
-8. The budget calculator calculates financial values.
-9. The goal calculator calculates expected goal contributions.
-10. The completed drafts are saved, and the build is marked completed.
+1. Receive the campaign brief and brand ID.
+2. Create a build record with `processing` status.
+3. Return HTTP `202 Accepted` with the build ID.
+4. Schedule the background worker.
+5. Run the extractor.
+6. Combine extracted values with the brand profile.
+7. Generate campaign drafts.
+8. Validate drafts.
+9. Calculate budget and goal contributions.
+10. Save the complete results in a database transaction.
+11. Mark the build as completed.
 
-If processing fails, the build is marked failed and no partial drafts should remain.
+If extraction or draft generation fails, the build is marked as failed and no partial drafts are persisted.
 
-### Handling Slow Extraction
+### Retry safety
 
-The API will not wait for extraction to finish.
+The build endpoint will support an idempotency key.
 
-The client can retrieve the build status using:
+When the same request is retried using the same key, the existing build will be returned instead of creating duplicate work.
 
-`GET /builds/:buildId`
-
-This allows the client to check whether processing is still running, completed, or failed.
-
-### Handling Failed Extraction
-
-The fixture extractor will support simulated failures.
-
-If extraction fails:
-
-- The build will be marked as failed.
-- The failure reason will be recorded.
-- No drafts will be saved.
-- The client can submit a new build request.
-
-### Handling Retried Requests
-
-The API will support an idempotency key for build creation.
-
-If a client retries a request with the same idempotency key, the existing build will be returned instead of creating another build.
-
-This prevents duplicate builds and duplicate drafts.
+The worker must also avoid processing the same build concurrently.
 
 ---
 
-## 5. Draft Generation and Business Rules
+## 7. Draft Generation and Business Rules
 
-The Planner is responsible for creating campaign drafts from the extracted information and brand profile.
+The planner combines the extraction result with the brand profile.
 
-The extractor output will not be treated as automatically correct. It will be interpreted using the brand profile and domain rules.
+The supplied Northside Noodle brief describes two campaign mechanisms.
 
-### 5.1 Campaign Types
+### Draft A: In-store influencer campaign
 
-**In-store campaign**
+- Campaign type: `in_store`
+- Creator type: `influencer`
+- Location: Wicker Park
+- Deliverable: Reel
+- Payment default: $60 per creator
+- Turnaround default: 7 days
 
-- Requires at least one valid brand location with opening hours.
-- Creator payment must be at least $30, including cash and store credit.
-- Creators visit the selected location.
+### Draft B: Ship-to-home UGC campaign
 
-**Ship-to-home campaign**
+- Campaign type: `ship_to_home`
+- Creator type: `ugc`
+- Product: Chili Crunch Ramen Kit
+- Product value: $28
+- Deliverable default: 3 videos per creator
+- Payment default: $45 per creator
+- Turnaround default: 14 days
 
-- Requires a product name.
-- Requires a product value.
-- The brand ships the product to creators.
+The brief's creative instructions must be preserved in both relevant drafts:
 
-### 5.2 Creator Types
+- Show the steam and the crunch.
+- Do not show competitor brands on screen.
+- End every video with the exact CTA: "Come taste it with us on December 12th!"
 
-**Influencer**
+### Spots
 
-- Posts content on their own social accounts.
-- Deliverables are counts of Reels, Stories, or TikToks.
+The brief uses "a few" and "some" but does not specify exact creator counts.
 
-**UGC**
+One spot per campaign may be used as a provisional assumption for the initial implementation. It must be clearly marked as an assumption and confirmed or changed by the brand owner before approval and launch.
 
-- Creates video files that the brand uses in advertisements.
-- Deliverables are expressed as videos per creator.
+Changing spots must trigger recalculation of budget and expected goal contributions.
 
-### 5.3 Spots
+### Provenance
 
-Spots represent the maximum number of creators who can accept a campaign.
-
-The brief says "a few creators" and "some creators" without specifying exact numbers.
-
-For the initial proposal, the service will use one spot per campaign as a provisional default.
-
-This value must:
-
-- Be marked as an assumption.
-- Include an explanation that the brief did not specify an exact number.
-- Be editable by the brand owner.
-- Be confirmed before approval and launch.
-
-### 5.4 Turnaround
-
-Turnaround represents the number of days a creator has to deliver.
-
-The permitted range is 3 to 21 days.
-
-The profile defaults will be used when the brief does not specify a value.
-
-### 5.5 Provenance
-
-Every draft field should identify where its value came from.
-
-Possible sources include:
+Every draft field should identify where its value came from:
 
 - Brand brief.
 - Brand profile.
-- Service default.
-- Service assumption.
+- System default.
+- Explicit assumption.
 
-This ensures that values explicitly provided by the brand are not silently replaced by profile defaults.
+Values explicitly stated by the brand must never be silently replaced by profile defaults.
 
 ---
 
-## 6. Budget Calculation
+## 8. Budget Calculation
 
-The Budget Calculator will calculate financial values separately for each draft and for the complete build.
+The budget calculator determines:
 
-### Required Calculations
+- Maximum reserved amount.
+- Expected spend.
+- Remaining budget in the campaign month.
 
-**Maximum reserved**
+The profile contains:
 
-`Pay per creator × Spots`
-
-**Expected completions**
-
-`Spots × Completion rate`
-
-**Expected spend**
-
-`Pay per creator × Expected completions`
-
-**Available monthly budget**
-
-`Monthly cash budget - Existing monthly commitments`
-
-**Budget remaining**
-
-`Available monthly budget - Maximum reserved`
-
-### Northside Noodle Example
-
-The brand profile provides:
-
-- Monthly cash budget: $2,000
-- December commitments: $1,300
+- Monthly cash budget: $2,000.
+- December commitment: $1,300.
 
 Therefore:
 
 `$2,000 - $1,300 = $700`
 
-The available December budget is $700.
+The available December budget is $700 before considering the new campaign.
 
-If the provisional plan contains one influencer spot and one UGC spot:
+### Calculation
 
-- Influencer payment: $60
-- UGC payment: $45
-- Total maximum reserved: $105
-- Completion rate: 0.5
-- Expected spend: $52.50
+Maximum reserved:
 
-The system must show these values clearly.
+`Pay per creator × spots`
 
-The $1,500 mentioned in the brief must also be preserved as the brand's stated campaign budget. It must not silently replace the profile's available monthly budget.
+Expected spend:
 
-If the proposed plan exceeds the available budget, the service must:
+`Pay per creator × expected completions`
 
-- Report the budget conflict.
-- Show the calculated amounts.
-- Offer at least two alternatives.
-- Wait for the brand's decision rather than silently reducing spots or exceeding the budget.
+Expected completions are based on the profile's completion rate.
 
----
+For example, with one influencer spot and one UGC spot:
 
-## 7. Goal Calculation
+- Maximum reserved: `$60 + $45 = $105`
+- Expected spend: `($60 × 0.5) + ($45 × 0.5) = $52.50`
 
-The Goal Calculator determines how each draft contributes to the brand's monthly goals.
+The brief's approximately $1,500 budget must be preserved separately from the profile's available December budget. The service must identify and surface this discrepancy rather than silently replacing either value.
 
-The profile defines:
-
-- adVideos: 12
-- storeVisits: 3
-
-### Goal Rules
-
-**adVideos**
-
-Only videos delivered by UGC creators count toward this goal.
-
-Influencer Reels do not count as adVideos.
-
-**storeVisits**
-
-Counts completed store visits, regardless of creator type.
-
-Shipped campaigns never count toward storeVisits.
-
-Store visits never count as adVideos.
-
-### Expected Contribution
-
-The expected number of completed creators is:
-
-`Spots × Completion rate`
-
-For UGC campaigns:
-
-`Expected completed creators × Videos per creator`
-
-For store visits:
-
-`Expected completed creators × Applicable store visits per completed creator`
-
-The service will show the expected contribution for each draft and the combined build.
+If a plan does not fit the available budget, the service must explain the conflict and offer at least two alternatives. It must never silently exceed the budget or silently reduce the requested plan.
 
 ---
 
-## 8. Validation
+## 9. Goal Calculation
 
-The Validator will be a shared component.
+The profile contains two monthly goals:
 
-The same validation rules must be used:
+- `adVideos`: 12
+- `storeVisits`: 3
 
-- During initial draft creation.
-- During preview.
-- During launch.
+The goal calculator determines how much each campaign is expected to contribute.
 
-This prevents a draft from passing one validation stage and failing another because different rules were used.
+### Goal rules
 
-### Validation Rules
+- `adVideos` counts videos delivered by UGC creators.
+- `storeVisits` counts completed store visits, regardless of creator type.
+- Shipped campaigns do not contribute to store visits.
+- Store visits never count as ad videos.
+
+Example:
+
+If four UGC spots are planned:
+
+- Expected UGC completions: `4 × 0.5 = 2`
+- Videos per creator: 3
+- Expected ad videos: `2 × 3 = 6`
+
+Each draft will identify its applicable goal and planned contribution.
+
+---
+
+## 10. Validation
+
+The validator is responsible for checking campaign rules.
+
+Validation must be applied consistently when:
+
+1. Drafts are initially built.
+2. Drafts are previewed.
+3. Drafts are launched.
+
+### Rules
 
 | Rule | Validation |
 |---|---|
 | Campaign type | Must be enabled in the brand profile |
-| In-store location | Must have valid opening hours |
-| In-store payment | Must be at least $30 |
-| Ship-to-home product | Product name and value required |
+| In-store location | At least one valid location with opening hours |
+| In-store payment | Cash plus store credit must be at least $30 per creator |
+| Ship-to-home | Product name and value must be present |
 | Spots | Must be at least 1 |
 | Turnaround | Must be between 3 and 21 days |
-| Posting dates | Must fall within campaign dates |
-| Budget | Must not exceed available budget without explicit resolution |
+| Posting dates | Must fall inside campaign dates |
+| Budget | Conflicts must be surfaced and resolved explicitly |
 
-Validation errors will be returned with clear reasons.
-
-The service will not silently correct invalid values.
+The validator should report errors rather than silently modify invalid values.
 
 ---
 
-## 9. Preview and Launch Flow
+## 11. Preview and Launch
 
-Before launching, the client must be able to preview the draft.
+Before launching, the draft is validated again.
 
-The preview operation will run the same validation rules used during build generation.
+The launch operation must create exactly one campaign whose values match the approved draft.
 
-The launch operation will:
-
-1. Retrieve the approved draft.
-2. Validate it again.
-3. Check that the draft still matches the approved values.
-4. Check whether a campaign has already been created from that draft.
-5. Create exactly one campaign.
-6. Return the created campaign.
-
-### Launch Sequence
+### Launch sequence
 
 ```mermaid
 sequenceDiagram
-    participant Client
+    participant User
+    participant Frontend
     participant API
-    participant LaunchService
     participant Validator
     participant Database
 
-    Client->>API: POST /drafts/:id/launch
-    API->>LaunchService: Launch draft
-    LaunchService->>Database: Retrieve draft
-    LaunchService->>Validator: Validate draft
-    Validator-->>LaunchService: Validation result
+    User->>Frontend: Approve and launch draft
+    Frontend->>API: POST /api/drafts/:id/launch
+    API->>Validator: Revalidate draft
 
-    alt Valid and not previously launched
-        LaunchService->>Database: Create campaign
-        Database-->>LaunchService: Campaign created
-        LaunchService-->>API: Campaign details
-        API-->>Client: 201 Created
-    else Already launched
-        LaunchService->>Database: Find existing campaign
-        Database-->>LaunchService: Existing campaign
-        LaunchService-->>API: Existing campaign
-        API-->>Client: Existing campaign response
-    else Invalid or changed draft
-        LaunchService-->>API: Launch rejected
-        API-->>Client: Error with reason
+    alt Draft is valid and unchanged
+        Validator-->>API: Valid
+        API->>Database: Create campaign transactionally
+        Database-->>API: Campaign created
+        API-->>Frontend: Campaign details
+    else Draft is invalid or changed
+        Validator-->>API: Validation or mismatch reason
+        API-->>Frontend: Launch refused with reason
     end
+
+    User->>Frontend: Launch same draft again
+    Frontend->>API: POST /api/drafts/:id/launch
+    API->>Database: Find campaign by draft ID
+    Database-->>API: Existing campaign
+    API-->>Frontend: Return existing campaign
 ```
 
-A unique constraint on the draft ID in the campaign table will prevent duplicate campaigns.
+A unique database constraint on the draft ID and transactional launch operation will protect against duplicate launches.
 
-The launch operation and campaign creation will use a database transaction to avoid partial writes.
+If the same draft is launched again, the existing campaign is returned.
+
+If the resulting campaign would not match the approved draft, launch is refused with a clear reason.
 
 ---
 
-## 10. API Design
-
-The initial API will expose the following endpoints.
+## 12. API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| POST | /builds | Submit a new campaign brief |
-| GET | /builds/:id | Retrieve build status |
-| GET | /builds/:id/drafts | Retrieve drafts belonging to a build |
-| GET | /drafts/:id | Retrieve an individual draft |
-| POST | /drafts/:id/preview | Validate and preview a draft |
-| POST | /drafts/:id/approve | Approve a draft |
-| POST | /drafts/:id/launch | Launch an approved draft |
-| GET | /campaigns/:id | Retrieve a launched campaign |
+| POST | `/api/builds` | Submit a campaign brief |
+| GET | `/api/builds/:id` | Retrieve build status |
+| GET | `/api/builds/:id/drafts` | Retrieve all drafts for a build |
+| GET | `/api/drafts/:id` | Retrieve an individual draft |
+| POST | `/api/drafts/:id/preview` | Validate and preview a draft |
+| POST | `/api/drafts/:id/launch` | Launch a draft |
+| GET | `/api/campaigns/:id` | Retrieve a launched campaign |
 
-The API will use appropriate HTTP status codes, including:
-
-- 202 Accepted for asynchronous build requests.
-- 200 OK for successful reads and previews.
-- 201 Created for newly created campaigns.
-- 400 Bad Request for invalid input.
-- 404 Not Found for missing resources.
-- 409 Conflict for conflicting operations.
+The root route `/` serves the frontend.
 
 ---
 
-## 11. Design Decisions
+## 13. Design Decisions
 
-### Decision 1: Modular Monolith
+### Decision 1: Modular monolith
 
-**Decision:** Use a modular monolith instead of microservices.
+**Decision:** Use one Node.js application with separated modules.
 
-**Alternatives:** Microservices or separate applications for each component.
+**Alternatives:** Microservices or multiple independently deployed services.
 
-**Reason:** The assignment is time-boxed and requires a local application. A modular monolith provides clear separation of responsibilities without unnecessary infrastructure.
+**Reason:** The assignment is time-boxed and runs locally. A modular monolith provides separation of responsibilities without unnecessary deployment and communication complexity.
 
-### Decision 2: Fixture-Based Extractor
+### Decision 2: Fixture-based extractor
 
-**Decision:** Use a fixture-based extractor behind an interface.
+**Decision:** Implement an extractor interface with the supplied fixture implementation.
 
-**Alternatives:** Integrate a real LLM immediately.
+**Alternatives:** Depend on a hosted LLM API or implement a real model integration.
 
-**Reason:** The assignment does not require a real model. A fixture-based implementation is predictable, testable, and does not require API keys. The interface allows a real extractor to be added later.
+**Reason:** The assignment requires a fixture and does not permit hosted services or API keys. Tests must not depend on an external model.
 
-### Decision 3: Background Processing
+### Decision 3: SQLite
 
-**Decision:** Use a background worker for build processing.
+**Decision:** Use SQLite for persistent local storage.
 
-**Alternatives:** Run extraction directly inside the HTTP request.
+**Alternatives:** In-memory storage or an external database.
 
-**Reason:** Extraction can take 5–20 seconds, while the API must respond within 2 seconds. Background processing avoids blocking the request.
+**Reason:** SQLite provides persistence, transactions and uniqueness constraints without requiring a separate service.
 
-### Decision 4: SQLite Persistence
+### Decision 4: In-process background worker
 
-**Decision:** Use SQLite for local persistence.
+**Decision:** Process builds using a background worker within the Node.js application.
 
-**Alternatives:** In-memory storage or a separately hosted database.
+**Alternatives:** Redis, a message broker or a separate worker service.
 
-**Reason:** SQLite provides persistent local storage without requiring external infrastructure. It also supports transactions and uniqueness constraints needed for safe operations.
+**Reason:** The extraction operation is slow, but the assignment only requires local execution. An in-process worker is sufficient for the expected workload.
 
-### Decision 5: Explicit Assumptions and Provenance
+### Decision 5: Static frontend served by Express
 
-**Decision:** Store the source and assumption status of draft values.
+**Decision:** Use plain HTML, CSS and JavaScript, served directly by Express.
 
-**Alternatives:** Store only the final resolved values.
+**Alternatives:** React, a separate frontend server or a frontend framework.
 
-**Reason:** The assignment requires preserving brand-provided values and making assumptions visible. Provenance makes it possible to explain where each value came from and prevents silent substitution.
-
----
-
-## 12. Breaking Cases and Failure Handling
-
-The following cases will guide implementation and testing.
-
-| Priority | Breaking case | Planned handling | Status |
-|---|---|---|---|
-| Critical | Extraction takes longer than 2 seconds | Background processing | Planned |
-| Critical | Extraction fails | Mark build failed; save no partial drafts | Planned |
-| Critical | Client retries the same build request | Idempotency key | Planned |
-| Critical | Client launches the same draft twice | Unique draft ID on campaign | Planned |
-| Critical | Two launch requests arrive simultaneously | Database transaction and uniqueness constraint | Planned |
-| High | Creator spots are missing | Propose one spot and mark it as an assumption | Planned |
-| High | Draft contains fewer than one spot | Reject during validation | Planned |
-| High | Campaign exceeds available budget | Report conflict and provide alternatives | Planned |
-| High | Posting date is outside campaign dates | Reject during validation | Planned |
-| High | Ship-to-home product information is missing | Reject during validation | Planned |
-| High | In-store payment is below $30 | Reject during validation | Planned |
-| High | Draft changes after approval | Reject launch if approved values no longer match | Planned |
-| Medium | Invalid campaign type | Reject using brand profile rules | Planned |
-| Medium | Invalid turnaround period | Reject values outside 3–21 days | Planned |
-| Medium | A location has no opening hours | Reject it as an eligible in-store location | Planned |
-
-The status column will be updated as cases are implemented and tested.
+**Reason:** The UI is not the main evaluation target. Serving static files through Express keeps the project simple and allows one startup command without a separate frontend process.
 
 ---
 
-## 13. Scaling Considerations
+## 14. Breaking Cases and Failure Handling
 
-The initial solution will be designed for a single brand and a local SQLite database.
+The following cases will be covered through implementation, tests or documented limitations.
 
-If the service needs to support 100 times more brands, the following changes may be considered:
+| Failure case | Impact | Planned handling |
+|---|---|---|
+| Empty campaign brief | High | Reject invalid input |
+| Unknown brand ID | High | Return not found |
+| Extraction takes too long | High | Process asynchronously |
+| Extraction fails | High | Mark build failed; no partial drafts |
+| Client retries build request | High | Idempotency key |
+| Duplicate worker processing | High | Prevent concurrent processing |
+| Missing creator spots | High | Mark as assumption; require confirmation |
+| Invalid campaign type | High | Reject during validation |
+| Invalid in-store location | High | Reject during validation |
+| In-store payment below $30 | High | Reject during validation |
+| Missing shipped product | High | Reject during validation |
+| Turnaround outside 3–21 days | Medium | Reject during validation |
+| Posting date outside campaign dates | High | Reject during validation |
+| Campaign exceeds available budget | High | Surface conflict and offer alternatives |
+| Repeated launch request | High | Return existing campaign |
+| Draft changes before launch | High | Revalidate and refuse mismatch |
+| Database failure during build | High | Transaction rollback |
+| Database failure during launch | High | Transaction rollback |
+| Invalid timezone or date | Medium | Validate and use brand timezone |
+| Concurrent launch requests | High | Transaction and unique constraint |
 
-- Move from SQLite to PostgreSQL.
-- Add brand-level data isolation and stronger database constraints.
-- Run multiple worker instances.
-- Introduce a durable job queue.
-- Add database indexes for frequently queried fields.
-- Add monitoring, logging, and retry policies.
-- Introduce rate limiting and request-level controls.
-
-If a second service needs to write to the same data, database transactions, uniqueness constraints, and optimistic concurrency controls would become more important.
-
-The launch operation would need to remain safe even when multiple services attempt to launch the same draft concurrently.
-
-These changes are not required for the initial implementation but provide a direction for future growth.
+Statuses will be updated honestly as each case is implemented and tested. Planned handling must not be described as already tested.
 
 ---
 
-## 14. Known Limitations and Future Improvements
+## 15. Scaling Considerations
 
-The initial implementation will prioritize the requirements of the assignment.
+The initial implementation is designed for one brand and local execution.
 
-Potential future improvements include:
+If the system had 100 times more brands:
 
-- A real LLM-based extractor.
-- More sophisticated interpretation of ambiguous briefs.
-- A durable background job queue.
-- Stronger concurrency controls for multiple application instances.
-- More detailed audit history for draft changes and approvals.
-- Support for multiple brands and users.
+- Add proper authentication and brand-level authorization.
+- Move from SQLite to a production database such as PostgreSQL.
+- Move background jobs to a dedicated worker process and durable queue.
+- Add monitoring, structured logs and metrics.
+- Add database indexes and pagination.
+- Introduce rate limiting and operational safeguards.
 
-The initial implementation will remain local, use the supplied fixtures, and avoid external dependencies.
+If a second service also writes to the same data:
+
+- Use database transactions.
+- Enforce unique constraints.
+- Add optimistic concurrency controls where appropriate.
+- Define ownership of shared records.
+- Ensure that campaign launch remains idempotent.
+
+These are future considerations, not requirements for the local assignment.
+
+---
+
+## 16. Known Limitations
+
+- The extractor uses a supplied fixture rather than a real language model.
+- The application supports the supplied fictional brand profile.
+- The frontend is a small demonstration interface, not a full product UI.
+- The background worker runs in the same Node.js process.
+- Authentication, real creator management, invitations, payments and deployment are outside the assignment scope.
+- The provisional one-spot assumption requires owner confirmation before launch.
+
+The priority is correctness, safe processing, traceability, test coverage and clear communication of assumptions rather than unnecessary infrastructure.
