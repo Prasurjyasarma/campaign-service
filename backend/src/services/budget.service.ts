@@ -83,3 +83,65 @@ export function calculateDraftBudget(
 function roundCurrency(value: number): number {
   return Math.round(value * 100) / 100;
 }
+
+import type { CampaignDraft, CombinedBuildSummary } from '../models/campaign.types.js';
+
+export function calculateCombinedBuildSummary(
+  drafts: CampaignDraft[],
+): CombinedBuildSummary | null {
+  if (drafts.length === 0) {
+    return null;
+  }
+
+  const first = drafts[0].budgetCalculation;
+  const totalMaxReserved = roundCurrency(
+    drafts.reduce((sum, d) => sum + d.budgetCalculation.maxReserved, 0),
+  );
+  const totalExpectedSpend = roundCurrency(
+    drafts.reduce((sum, d) => sum + d.budgetCalculation.expectedSpend, 0),
+  );
+  const remainingBudgetAfterMaxReserved = roundCurrency(
+    first.availableMonthlyBudget - totalMaxReserved,
+  );
+  const remainingBudgetAfterExpectedSpend = roundCurrency(
+    first.availableMonthlyBudget - totalExpectedSpend,
+  );
+
+  const exceedsAvailable = totalMaxReserved > first.availableMonthlyBudget;
+  const briefConflict =
+    first.briefStatedBudget !== undefined &&
+    first.briefStatedBudget > first.availableMonthlyBudget;
+  const hasConflict = exceedsAvailable || briefConflict;
+
+  const reasons: string[] = [];
+  if (exceedsAvailable) {
+    reasons.push(
+      `Combined maximum reserved ($${totalMaxReserved}) exceeds available ${first.campaignMonth} budget ($${first.availableMonthlyBudget}).`,
+    );
+  }
+  if (briefConflict) {
+    reasons.push(
+      `Brief states ~$${first.briefStatedBudget} budget, but only $${first.availableMonthlyBudget} remains in ${first.campaignMonth}.`,
+    );
+  }
+
+  const adVideos = Math.round(drafts.reduce((sum, d) => sum + d.goalContribution.adVideos, 0) * 100) / 100;
+  const storeVisits = Math.round(drafts.reduce((sum, d) => sum + d.goalContribution.storeVisits, 0) * 100) / 100;
+
+  return {
+    campaignMonth: first.campaignMonth,
+    availableMonthlyBudget: first.availableMonthlyBudget,
+    briefStatedBudget: first.briefStatedBudget,
+    totalMaxReserved,
+    totalExpectedSpend,
+    remainingBudgetAfterMaxReserved,
+    remainingBudgetAfterExpectedSpend,
+    hasConflict,
+    conflictReason: reasons.length > 0 ? reasons.join(' ') : undefined,
+    totalGoals: {
+      adVideos,
+      storeVisits,
+      monthlyTargets: drafts[0].goalContribution.monthlyTargets,
+    },
+  };
+}

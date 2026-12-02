@@ -2,15 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { BrandProfile, Clock, ExtractionResult } from '../../src/models/campaign.types.js';
+import type { Clock, ExtractionResult } from '../../src/models/campaign.types.js';
+import { DEFAULT_NORTHSIDE_PROFILE } from '../../src/repositories/profile.repository.js';
 import { planCampaignDrafts } from '../../src/services/planner.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const profile: BrandProfile = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, '../../fixtures/profile.json'), 'utf-8'),
-);
+const profile = DEFAULT_NORTHSIDE_PROFILE;
 const extraction: ExtractionResult = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '../../fixtures/extraction.json'), 'utf-8'),
 );

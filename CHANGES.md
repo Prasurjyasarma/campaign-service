@@ -25,3 +25,9 @@
 - **Persistence, Worker & API:** Implemented SQLite schema (`builds`, `drafts`, `campaigns`), repositories, transactional `BuildWorker`, `BuildService`, `LaunchService`, and Express routes.
 - **Tests:** Added 11 unit tests and 6 API integration tests covering happy paths, slow/failed extraction, idempotency, validation, budget conflicts, repeated launches, and launch mismatches.
 - **Frontend:** Built plain HTML/CSS/JS interface in `frontend/` served by Express on the same origin.
+
+## Changes
+
+- **Moved Brand Profile to SQLite (`brand_profiles` table):** Added `brand_profiles` table in `backend/src/config/database.ts`, updated `ProfileRepository` in `backend/src/repositories/profile.repository.ts` to seed and query brand profiles from SQLite, updated `backend/src/app.ts` and unit tests, and removed `backend/fixtures/profile.json`.
+- **Launch Popup Modal & Launched Campaign Records:** Replaced the bottom launch box with a `<dialog>` popup modal in `frontend/`, added `findAll()` to `CampaignRepository`, `listCampaigns()` to `LaunchService`, and `GET /api/campaigns` to `campaign.routes.ts` so all launched campaigns persisted in SQLite are displayed in the UI.
+- **Combined Campaign Summary:** Added `CombinedBuildSummary` in `campaign.types.ts`, `calculateCombinedBuildSummary()` in `budget.service.ts`, returned `combinedSummary` from `GET /api/builds/:id/drafts`, and rendered a **Combined Campaign Summary (Both)** card in `frontend/js/app.js` that recalculates whenever spots change.

@@ -37,7 +37,7 @@ export function createApp(deps: AppDependencies = {}) {
   const buildRepo = new BuildRepository(db);
   const draftRepo = new DraftRepository(db);
   const campaignRepo = new CampaignRepository(db);
-  const profileRepo = new ProfileRepository(deps.profiles);
+  const profileRepo = new ProfileRepository(db, deps.profiles);
   const extractor = deps.extractor ?? new FixtureExtractor();
 
   const worker = new BuildWorker(db, buildRepo, draftRepo, profileRepo, extractor, clock);

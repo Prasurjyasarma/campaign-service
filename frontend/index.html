@@ -17,17 +17,8 @@
       <h2>1. Submit Campaign Brief</h2>
       <form id="brief-form">
         <label for="brief-input">Campaign Brief</label>
-        <textarea id="brief-input" rows="7" required>We are Northside Noodle and we want to run a December campaign around our Chili Crunch Ramen Kit and our December 12th tasting event.
-
-First, we want a few creators to visit our Wicker Park shop and post a Reel about the Chili Crunch Ramen Kit.
-Second, we want some creators to receive our Chili Crunch Ramen Kit at home and make short videos we can use for our ads.
-
-Our campaign budget is around $1,500.
-
-Creative instructions:
-- Show the steam and the crunch.
-- Do not show competitor brands on screen.
-- Every deliverable video must end with this exact CTA: "Come taste it with us on December 12th!"</textarea>
+        <textarea id="brief-input" rows="7" required>Hey! We're launching our new Chili Crunch Ramen Kit in December and want local foodies talking about it. Looking for a few creators to come try it at our Wicker Park shop and post a Reel, plus some creators to make short videos we can run as ads (we'll ship them the kit). Budget is around $1,500 for this. Keep it fun - show the steam and the crunch, no competitor brands on screen.
+TASTING NIGHT (Dec 12th, Wicker Park): mention it at the end of every video - "Come taste it with us on December 12th!"</textarea>
 
         <div class="row">
           <label for="mode-select">Extractor Mode:</label>
@@ -47,10 +38,18 @@ Creative instructions:
       <div id="drafts-container"></div>
     </section>
 
-    <section id="campaign-section" class="card hidden">
-      <h2>3. Launched Campaign</h2>
-      <div id="campaign-container"></div>
+    <section id="campaigns-history-section" class="card hidden">
+      <h2>3. Launched Campaign Records</h2>
+      <div id="campaigns-history-container"></div>
     </section>
+
+    <dialog id="launch-modal">
+      <div class="modal-header">
+        <h3>Campaign Launched</h3>
+        <button type="button" class="secondary" id="close-modal-btn">Close</button>
+      </div>
+      <div id="launch-modal-body"></div>
+    </dialog>
   </main>
 
   <script src="/js/app.js"></script>

@@ -12,6 +12,13 @@ export function createDatabase(dbPath: string = './data/northside.db'): Database
   db.exec('PRAGMA foreign_keys = ON;');
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS brand_profiles (
+      brand_id TEXT PRIMARY KEY,
+      data_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS builds (
       id TEXT PRIMARY KEY,
       brand_id TEXT NOT NULL,

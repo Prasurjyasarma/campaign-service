@@ -38,6 +38,12 @@ export class CampaignRepository {
     return row ? this.mapRow(row) : null;
   }
 
+  findAll(): LaunchedCampaign[] {
+    const stmt = this.db.prepare(`SELECT * FROM campaigns ORDER BY launched_at DESC`);
+    const rows = stmt.all() as unknown as CampaignRow[];
+    return rows.map((r) => this.mapRow(r));
+  }
+
   private mapRow(row: CampaignRow): LaunchedCampaign {
     return {
       id: row.id,

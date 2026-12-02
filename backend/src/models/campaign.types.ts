@@ -188,3 +188,23 @@ export interface LaunchedCampaign {
   campaignSnapshot: CampaignDraft;
   launchedAt: string;
 }
+
+export interface CombinedBuildSummary {
+  campaignMonth: string;
+  availableMonthlyBudget: number;
+  briefStatedBudget?: number;
+  totalMaxReserved: number;
+  totalExpectedSpend: number;
+  remainingBudgetAfterMaxReserved: number;
+  remainingBudgetAfterExpectedSpend: number;
+  hasConflict: boolean;
+  conflictReason?: string;
+  totalGoals: {
+    adVideos: number;
+    storeVisits: number;
+    monthlyTargets: {
+      adVideos: number;
+      storeVisits: number;
+    };
+  };
+}

@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { BrandProfile, CampaignDraft, Clock, ExtractionResult } from '../../src/models/campaign.types.js';
+import type { CampaignDraft, Clock, ExtractionResult } from '../../src/models/campaign.types.js';
+import { DEFAULT_NORTHSIDE_PROFILE } from '../../src/repositories/profile.repository.js';
 import { getCurrentMonthInTimezone } from '../../src/services/date.service.js';
 import { planCampaignDrafts } from '../../src/services/planner.service.js';
 import { validateDraft } from '../../src/validators/campaign.validator.js';
@@ -10,9 +11,7 @@ import { validateDraft } from '../../src/validators/campaign.validator.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const profile: BrandProfile = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, '../../fixtures/profile.json'), 'utf-8'),
-);
+const profile = DEFAULT_NORTHSIDE_PROFILE;
 const extraction: ExtractionResult = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '../../fixtures/extraction.json'), 'utf-8'),
 );

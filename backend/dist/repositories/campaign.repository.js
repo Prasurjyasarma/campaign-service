@@ -20,6 +20,11 @@ export class CampaignRepository {
         const row = stmt.get(draftId);
         return row ? this.mapRow(row) : null;
     }
+    findAll() {
+        const stmt = this.db.prepare(`SELECT * FROM campaigns ORDER BY launched_at DESC`);
+        const rows = stmt.all();
+        return rows.map((r) => this.mapRow(r));
+    }
     mapRow(row) {
         return {
             id: row.id,

@@ -121,4 +121,7 @@ export class LaunchService {
         }
         return campaign;
     }
+    listCampaigns() {
+        return this.campaignRepo.findAll();
+    }
 }

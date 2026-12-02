@@ -4,13 +4,18 @@ const modeSelect = document.getElementById('mode-select');
 const buildStatusEl = document.getElementById('build-status');
 const draftsSection = document.getElementById('drafts-section');
 const draftsContainer = document.getElementById('drafts-container');
-const campaignSection = document.getElementById('campaign-section');
-const campaignContainer = document.getElementById('campaign-container');
+const campaignsHistorySection = document.getElementById('campaigns-history-section');
+const campaignsHistoryContainer = document.getElementById('campaigns-history-container');
+const launchModal = document.getElementById('launch-modal');
+const launchModalBody = document.getElementById('launch-modal-body');
+const closeModalBtn = document.getElementById('close-modal-btn');
+
+closeModalBtn.addEventListener('click', () => launchModal.close());
+loadCampaignHistory();
 
 briefForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   draftsSection.classList.add('hidden');
-  campaignSection.classList.add('hidden');
   draftsContainer.innerHTML = '';
 
   const brief = briefInput.value.trim();
@@ -66,12 +71,38 @@ async function pollBuild(buildId) {
 async function loadDrafts(buildId) {
   const res = await fetch(`/api/builds/${buildId}/drafts`);
   const data = await res.json();
-  renderDrafts(data.drafts);
+  renderDrafts(data.drafts, data.combinedSummary);
   draftsSection.classList.remove('hidden');
 }
 
-function renderDrafts(drafts) {
+function renderDrafts(drafts, combinedSummary) {
   draftsContainer.innerHTML = '';
+
+  if (combinedSummary) {
+    const summaryCard = document.createElement('div');
+    summaryCard.className = 'card';
+    const conflictHtml = combinedSummary.hasConflict
+      ? `<div class="status-box warning"><strong>Combined Budget Conflict:</strong> ${combinedSummary.conflictReason}</div>`
+      : '';
+    summaryCard.innerHTML = `
+      <h3>Combined Campaign Summary (Both) <small>${combinedSummary.campaignMonth}</small></h3>
+      <div class="grid">
+        <div class="metric"><strong>Total Max Reserved:</strong> $${combinedSummary.totalMaxReserved}</div>
+        <div class="metric"><strong>Total Expected Spend:</strong> $${combinedSummary.totalExpectedSpend}</div>
+        <div class="metric"><strong>Remaining ${combinedSummary.campaignMonth} Budget:</strong> $${combinedSummary.remainingBudgetAfterMaxReserved} (of $${combinedSummary.availableMonthlyBudget})</div>
+        <div class="metric"><strong>Combined Goals:</strong> ${combinedSummary.totalGoals.adVideos} / ${combinedSummary.totalGoals.monthlyTargets.adVideos} adVideos, ${combinedSummary.totalGoals.storeVisits} / ${combinedSummary.totalGoals.monthlyTargets.storeVisits} storeVisits</div>
+      </div>
+      ${conflictHtml}
+      <div class="row" style="margin-top: 1rem;">
+        <button type="button" id="launch-both-btn">Launch Both Campaigns</button>
+      </div>
+    `;
+    draftsContainer.appendChild(summaryCard);
+
+    document.getElementById('launch-both-btn').addEventListener('click', () => {
+      void launchBothDrafts(drafts);
+    });
+  }
   for (const draft of drafts) {
     const card = document.createElement('div');
     card.className = 'card';
@@ -175,17 +206,76 @@ window.launchDraft = async (draftId, expectedSpots) => {
     return;
   }
 
-  campaignSection.classList.remove('hidden');
-  campaignContainer.innerHTML = `
-    <div class="status-box success">
+  launchModalBody.innerHTML = `
+    <div class="status-box success" style="margin-top: 0;">
+      <strong>Title:</strong> ${data.campaign.campaignSnapshot.title}<br/>
       <strong>Campaign ID:</strong> ${data.campaign.id}<br/>
       <strong>Draft ID:</strong> ${data.campaign.draftId}<br/>
+      <strong>Spots:</strong> ${data.campaign.campaignSnapshot.spots}<br/>
       <strong>Launched At:</strong> ${data.campaign.launchedAt}<br/>
       <strong>Already Launched:</strong> ${data.alreadyLaunched}
     </div>
   `;
+  launchModal.showModal();
   await loadDrafts(data.campaign.campaignSnapshot.buildId);
+  await loadCampaignHistory();
 };
+
+async function launchBothDrafts(drafts) {
+  const launched = [];
+  for (const draft of drafts) {
+    const res = await fetch(`/api/drafts/${draft.id}/launch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expectedSpots: draft.spots }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(`Launch refused for "${draft.title}": ${data.message}`);
+      return;
+    }
+    launched.push(data.campaign);
+  }
+
+  launchModalBody.innerHTML = launched
+    .map(
+      (c) => `
+    <div class="status-box success" style="margin-top: 0.5rem;">
+      <strong>Title:</strong> ${c.campaignSnapshot.title}<br/>
+      <strong>Campaign ID:</strong> ${c.id}<br/>
+      <strong>Spots:</strong> ${c.campaignSnapshot.spots}
+    </div>`,
+    )
+    .join('');
+  launchModal.showModal();
+  await loadDrafts(drafts[0].buildId);
+  await loadCampaignHistory();
+}
+
+async function loadCampaignHistory() {
+  try {
+    const res = await fetch('/api/campaigns');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.campaigns || data.campaigns.length === 0) {
+      campaignsHistorySection.classList.add('hidden');
+      return;
+    }
+    campaignsHistorySection.classList.remove('hidden');
+    campaignsHistoryContainer.innerHTML = data.campaigns
+      .map(
+        (c) => `
+      <div class="metric" style="margin-bottom: 0.5rem;">
+        <strong>${c.campaignSnapshot.title}</strong> — ${c.campaignSnapshot.spots} spot(s) |
+        Max Reserved: $${c.campaignSnapshot.budgetCalculation.maxReserved} |
+        Launched: ${c.launchedAt} (ID: <code>${c.id}</code>)
+      </div>`,
+      )
+      .join('');
+  } catch {
+    // ignore background history load errors
+  }
+}
 
 function setBuildStatus(message, type) {
   buildStatusEl.textContent = message;

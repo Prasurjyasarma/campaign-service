@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { calculateCombinedBuildSummary } from '../services/budget.service.js';
 const createBuildSchema = z.object({
     brandId: z.string().min(1).default('northside-noodle'),
     brief: z.string().trim().min(1, 'Campaign brief cannot be empty.'),
@@ -44,7 +45,8 @@ export function createBuildRoutes(buildService) {
     router.get('/:id/drafts', (req, res, next) => {
         try {
             const drafts = buildService.getBuildDrafts(req.params.id);
-            res.json({ drafts });
+            const combinedSummary = calculateCombinedBuildSummary(drafts);
+            res.json({ drafts, combinedSummary });
         }
         catch (err) {
             next(err);

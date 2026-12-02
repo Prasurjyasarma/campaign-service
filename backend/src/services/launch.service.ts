@@ -170,4 +170,8 @@ export class LaunchService {
     }
     return campaign;
   }
+
+  listCampaigns(): LaunchedCampaign[] {
+    return this.campaignRepo.findAll();
+  }
 }

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { calculateCombinedBuildSummary } from '../services/budget.service.js';
 import type { BuildService } from '../services/build.service.js';
 
 const createBuildSchema = z.object({
@@ -49,7 +50,8 @@ export function createBuildRoutes(buildService: BuildService): Router {
   router.get('/:id/drafts', (req, res, next) => {
     try {
       const drafts = buildService.getBuildDrafts(req.params.id);
-      res.json({ drafts });
+      const combinedSummary = calculateCombinedBuildSummary(drafts);
+      res.json({ drafts, combinedSummary });
     } catch (err) {
       next(err);
     }

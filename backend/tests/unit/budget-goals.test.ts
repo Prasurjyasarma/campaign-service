@@ -1,17 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { BrandProfile } from '../../src/models/campaign.types.js';
+import { DEFAULT_NORTHSIDE_PROFILE } from '../../src/repositories/profile.repository.js';
 import { calculateDraftBudget } from '../../src/services/budget.service.js';
 import { calculateGoalContribution } from '../../src/services/goal.service.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const profile: BrandProfile = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, '../../fixtures/profile.json'), 'utf-8'),
-);
+const profile = DEFAULT_NORTHSIDE_PROFILE;
 
 describe('BudgetCalculator', () => {
   it('calculates max reserved, expected spend, and surfaces brief $1,500 vs $700 December conflict', () => {
