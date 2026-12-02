@@ -4,53 +4,159 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Northside Noodle Campaign Service</title>
-  <link rel="stylesheet" href="/css/style.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
 </head>
-<body>
-  <main class="container">
-    <header>
-      <h1>Northside Noodle Campaign Service</h1>
-      <p class="subtitle">Submit a campaign brief, review drafts, confirm spots, preview, and launch.</p>
-    </header>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased flex flex-col">
 
-    <section class="card">
-      <h2>1. Submit Campaign Brief</h2>
-      <form id="brief-form">
-        <label for="brief-input">Campaign Brief</label>
-        <textarea id="brief-input" rows="7" required>Hey! We're launching our new Chili Crunch Ramen Kit in December and want local foodies talking about it. Looking for a few creators to come try it at our Wicker Park shop and post a Reel, plus some creators to make short videos we can run as ads (we'll ship them the kit). Budget is around $1,500 for this. Keep it fun - show the steam and the crunch, no competitor brands on screen.
+  <!-- Top Navigation & Brand Profile Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+          NN
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Northside Noodle Campaign Service</h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Brand: Northside Noodle (2026-12)
+            </span>
+          </div>
+          <p class="text-sm text-slate-500 mt-0.5">Submit a campaign brief, review drafts, confirm spots, preview, and launch.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 self-start md:self-auto">
+        <button id="toggle-profile-btn" type="button" class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 transition">
+          <span>Dec Cash: <strong class="text-slate-900">$700</strong> avail</span>
+          <span class="text-slate-300">|</span>
+          <span>Goals: <strong class="text-slate-900">12</strong> vids, <strong class="text-slate-900">3</strong> visits</span>
+          <span class="text-slate-400">▾</span>
+        </button>
+        <button id="toggle-history-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+          <span>Launched Records</span>
+          <span id="history-count-badge" class="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Brand Profile Strip -->
+    <div id="brand-profile-panel" class="hidden border-t border-slate-200 bg-slate-50/90">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Brand Profile (SQLite: brand_profiles)</span>
+          <span class="text-xs font-mono text-slate-400">Timezone: America/Chicago</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+            <div class="text-[11px] font-medium text-slate-500">Monthly Cash Budget</div>
+            <div class="text-base font-bold text-slate-900 mt-0.5">$2,000.00</div>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+            <div class="text-[11px] font-medium text-slate-500">Existing Commitments</div>
+            <div class="text-base font-bold text-slate-900 mt-0.5">$1,300.00</div>
+          </div>
+          <div class="bg-emerald-50/40 p-3 rounded-xl border border-emerald-200">
+            <div class="text-[11px] font-medium text-emerald-700">Available (2026-12)</div>
+            <div class="text-base font-bold text-emerald-800 mt-0.5">$700.00</div>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+            <div class="text-[11px] font-medium text-slate-500">Completion Rate</div>
+            <div class="text-base font-bold text-slate-900 mt-0.5">50%</div>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+            <div class="text-[11px] font-medium text-slate-500">Ad Videos Goal</div>
+            <div class="text-base font-bold text-slate-900 mt-0.5">12 Videos</div>
+          </div>
+          <div class="bg-white p-3 rounded-xl border border-slate-200/80">
+            <div class="text-[11px] font-medium text-slate-500">Store Visits Goal</div>
+            <div class="text-base font-bold text-slate-900 mt-0.5">3 Visits</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <!-- Step 1: Submit Brief -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">1</span>
+        <h2 class="text-lg font-semibold text-slate-900">Submit Campaign Brief</h2>
+      </div>
+
+      <form id="brief-form" class="space-y-4">
+        <div>
+          <label for="brief-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Campaign Brief</label>
+          <textarea id="brief-input" rows="5" required class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none transition">Hey! We're launching our new Chili Crunch Ramen Kit in December and want local foodies talking about it. Looking for a few creators to come try it at our Wicker Park shop and post a Reel, plus some creators to make short videos we can run as ads (we'll ship them the kit). Budget is around $1,500 for this. Keep it fun - show the steam and the crunch, no competitor brands on screen.
 TASTING NIGHT (Dec 12th, Wicker Park): mention it at the end of every video - "Come taste it with us on December 12th!"</textarea>
+        </div>
 
-        <div class="row">
-          <label for="mode-select">Extractor Mode:</label>
-          <select id="mode-select">
-            <option value="normal">Normal (instant fixture)</option>
-            <option value="slow">Slow (5s simulated delay)</option>
-            <option value="fail">Fail (simulated error)</option>
-          </select>
-          <button type="submit" id="submit-btn">Build Campaigns</button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <label for="mode-select" class="text-xs font-semibold text-slate-600">Extractor Mode:</label>
+            <select id="mode-select" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 outline-none">
+              <option value="normal">Normal (instant fixture)</option>
+              <option value="slow">Slow (5s simulated delay)</option>
+              <option value="fail">Fail (simulated error)</option>
+            </select>
+          </div>
+          <button type="submit" id="submit-btn" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition">
+            Build Campaigns
+          </button>
         </div>
       </form>
-      <div id="build-status" class="status-box hidden"></div>
+
+      <div id="build-status" class="hidden mt-4 p-3.5 rounded-xl text-sm border"></div>
     </section>
 
-    <section id="drafts-section" class="hidden">
-      <h2>2. Generated Campaign Drafts</h2>
-      <div id="drafts-container"></div>
-    </section>
-
-    <section id="campaigns-history-section" class="card hidden">
-      <h2>3. Launched Campaign Records</h2>
-      <div id="campaigns-history-container"></div>
-    </section>
-
-    <dialog id="launch-modal">
-      <div class="modal-header">
-        <h3>Campaign Launched</h3>
-        <button type="button" class="secondary" id="close-modal-btn">Close</button>
+    <!-- Step 2: Generated Drafts -->
+    <section id="drafts-section" class="hidden space-y-6">
+      <div class="flex items-center gap-3">
+        <span class="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">2</span>
+        <h2 class="text-lg font-semibold text-slate-900">Generated Campaign Drafts</h2>
       </div>
-      <div id="launch-modal-body"></div>
-    </dialog>
+      <div id="drafts-container" class="space-y-6"></div>
+    </section>
+
   </main>
+
+  <!-- Slide-over Sidebar for Launched Campaign Records -->
+  <aside id="history-sidebar" class="hidden fixed inset-0 z-40">
+    <div id="history-backdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"></div>
+    <div class="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl border-l border-slate-200 flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Launched Campaign Records</h2>
+        <button id="close-history-btn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100">Close</button>
+      </div>
+      <div id="campaigns-history-container" class="p-5 space-y-3 overflow-y-auto flex-1"></div>
+    </div>
+  </aside>
+
+  <!-- Launch Confirmation Modal -->
+  <dialog id="launch-modal" class="rounded-2xl border border-slate-200 p-6 max-w-lg w-11/12 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-xs">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold text-slate-900">Campaign Launched</h3>
+      <button type="button" id="close-modal-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100">Close</button>
+    </div>
+    <div id="launch-modal-body" class="space-y-3"></div>
+  </dialog>
 
   <script src="/js/app.js"></script>
 </body>

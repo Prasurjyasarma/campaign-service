@@ -3,17 +3,25 @@ import { z } from 'zod';
 import { calculateCombinedBuildSummary } from '../services/budget.service.js';
 import type { BuildService } from '../services/build.service.js';
 
-const createBuildSchema = z.object({
-  brandId: z.string().min(1).default('northside-noodle'),
-  brief: z.string().trim().min(1, 'Campaign brief cannot be empty.'),
-  idempotencyKey: z.string().min(1).optional(),
-  extractionOptions: z
-    .object({
-      mode: z.enum(['normal', 'slow', 'fail']).optional(),
-      delayMs: z.number().int().nonnegative().optional(),
-    })
-    .optional(),
-});
+const createBuildSchema = z
+  .object({
+    brandId: z.string().min(1).default('northside-noodle'),
+    brief: z
+      .string()
+      .trim()
+      .min(10, 'Campaign brief must be at least 10 characters.')
+      .max(5000, 'Campaign brief cannot exceed 5000 characters.')
+      .regex(/[a-zA-Z0-9]/, 'Campaign brief must contain letters or numbers.'),
+    idempotencyKey: z.string().min(1).optional(),
+    extractionOptions: z
+      .object({
+        mode: z.enum(['normal', 'slow', 'fail']).optional(),
+        delayMs: z.number().int().nonnegative().max(30000).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 
 export function createBuildRoutes(buildService: BuildService): Router {
   const router = Router();

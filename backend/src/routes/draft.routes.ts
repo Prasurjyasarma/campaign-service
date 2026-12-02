@@ -3,16 +3,20 @@ import { z } from 'zod';
 import type { BuildService } from '../services/build.service.js';
 import type { LaunchService } from '../services/launch.service.js';
 
-const previewSchema = z.object({
-  spots: z.number().int().optional(),
-  confirmAssumptions: z.boolean().optional(),
-  approve: z.boolean().optional(),
-});
+const previewSchema = z
+  .object({
+    spots: z.number().int().max(1000).optional(),
+    confirmAssumptions: z.boolean().optional(),
+    approve: z.boolean().optional(),
+  })
+  .strict();
 
-const launchSchema = z.object({
-  expectedUpdatedAt: z.string().optional(),
-  expectedSpots: z.number().int().optional(),
-});
+const launchSchema = z
+  .object({
+    expectedUpdatedAt: z.string().datetime().optional(),
+    expectedSpots: z.number().int().positive().max(1000).optional(),
+  })
+  .strict();
 
 export function createDraftRoutes(
   buildService: BuildService,

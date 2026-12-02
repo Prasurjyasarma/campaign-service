@@ -4,11 +4,33 @@ const modeSelect = document.getElementById('mode-select');
 const buildStatusEl = document.getElementById('build-status');
 const draftsSection = document.getElementById('drafts-section');
 const draftsContainer = document.getElementById('drafts-container');
-const campaignsHistorySection = document.getElementById('campaigns-history-section');
 const campaignsHistoryContainer = document.getElementById('campaigns-history-container');
+const historySidebar = document.getElementById('history-sidebar');
+const toggleHistoryBtn = document.getElementById('toggle-history-btn');
+const closeHistoryBtn = document.getElementById('close-history-btn');
+const historyBackdrop = document.getElementById('history-backdrop');
+const historyCountBadge = document.getElementById('history-count-badge');
 const launchModal = document.getElementById('launch-modal');
 const launchModalBody = document.getElementById('launch-modal-body');
 const closeModalBtn = document.getElementById('close-modal-btn');
+const toggleProfileBtn = document.getElementById('toggle-profile-btn');
+const brandProfilePanel = document.getElementById('brand-profile-panel');
+
+toggleProfileBtn.addEventListener('click', () => {
+  brandProfilePanel.classList.toggle('hidden');
+});
+
+toggleHistoryBtn.addEventListener('click', () => {
+  historySidebar.classList.remove('hidden');
+});
+
+closeHistoryBtn.addEventListener('click', () => {
+  historySidebar.classList.add('hidden');
+});
+
+historyBackdrop.addEventListener('click', () => {
+  historySidebar.classList.add('hidden');
+});
 
 closeModalBtn.addEventListener('click', () => launchModal.close());
 loadCampaignHistory();
@@ -21,7 +43,7 @@ briefForm.addEventListener('submit', async (e) => {
   const brief = briefInput.value.trim();
   const mode = modeSelect.value;
 
-  setBuildStatus(`Submitting brief (mode: ${mode})...`, '');
+  setBuildStatus(`Submitting brief (mode: ${mode})...`, 'info');
 
   try {
     const res = await fetch('/api/builds', {
@@ -39,7 +61,7 @@ briefForm.addEventListener('submit', async (e) => {
       return;
     }
 
-    setBuildStatus(`Build ${data.build.id} is ${data.build.status}...`, '');
+    setBuildStatus(`Build ${data.build.id} is ${data.build.status}...`, 'info');
     await pollBuild(data.build.id);
   } catch (err) {
     setBuildStatus(`Request failed: ${err.message}`, 'error');
@@ -62,7 +84,7 @@ async function pollBuild(buildId) {
       return;
     }
 
-    setBuildStatus(`Build ${build.id} is processing...`, '');
+    setBuildStatus(`Build ${build.id} is processing...`, 'info');
     await new Promise((r) => setTimeout(r, 500));
   }
   setBuildStatus('Build polling timed out.', 'error');
@@ -80,84 +102,139 @@ function renderDrafts(drafts, combinedSummary) {
 
   if (combinedSummary) {
     const summaryCard = document.createElement('div');
-    summaryCard.className = 'card';
+    summaryCard.className = 'bg-white rounded-2xl border border-indigo-200 shadow-sm p-6';
+    const isHardExceeded = combinedSummary.totalMaxReserved > combinedSummary.availableMonthlyBudget;
+    const conflictStyle = isHardExceeded
+      ? 'bg-rose-50 border-rose-200 text-rose-900'
+      : 'bg-amber-50 border-amber-200 text-amber-900';
     const conflictHtml = combinedSummary.hasConflict
-      ? `<div class="status-box warning"><strong>Combined Budget Conflict:</strong> ${combinedSummary.conflictReason}</div>`
+      ? `<div class="mt-4 p-3.5 rounded-xl border text-sm ${conflictStyle}"><strong>Combined Budget Conflict:</strong> ${combinedSummary.conflictReason}</div>`
       : '';
     summaryCard.innerHTML = `
-      <h3>Combined Campaign Summary (Both) <small>${combinedSummary.campaignMonth}</small></h3>
-      <div class="grid">
-        <div class="metric"><strong>Total Max Reserved:</strong> $${combinedSummary.totalMaxReserved}</div>
-        <div class="metric"><strong>Total Expected Spend:</strong> $${combinedSummary.totalExpectedSpend}</div>
-        <div class="metric"><strong>Remaining ${combinedSummary.campaignMonth} Budget:</strong> $${combinedSummary.remainingBudgetAfterMaxReserved} (of $${combinedSummary.availableMonthlyBudget})</div>
-        <div class="metric"><strong>Combined Goals:</strong> ${combinedSummary.totalGoals.adVideos} / ${combinedSummary.totalGoals.monthlyTargets.adVideos} adVideos, ${combinedSummary.totalGoals.storeVisits} / ${combinedSummary.totalGoals.monthlyTargets.storeVisits} storeVisits</div>
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <h3 class="text-base font-bold text-slate-900">Combined Campaign Summary (Both)</h3>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">${combinedSummary.campaignMonth}</span>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Total Max Reserved</div><div class="font-bold text-slate-900 mt-0.5">$${combinedSummary.totalMaxReserved}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Total Expected Spend</div><div class="font-bold text-slate-900 mt-0.5">$${combinedSummary.totalExpectedSpend}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Remaining ${combinedSummary.campaignMonth}</div><div class="font-bold text-slate-900 mt-0.5">$${combinedSummary.remainingBudgetAfterMaxReserved} <span class="text-xs font-normal text-slate-500">/ $${combinedSummary.availableMonthlyBudget}</span></div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Combined Goals</div><div class="font-bold text-slate-900 mt-0.5">${combinedSummary.totalGoals.adVideos}/${combinedSummary.totalGoals.monthlyTargets.adVideos} vids, ${combinedSummary.totalGoals.storeVisits}/${combinedSummary.totalGoals.monthlyTargets.storeVisits} visits</div></div>
       </div>
       ${conflictHtml}
-      <div class="row" style="margin-top: 1rem;">
-        <button type="button" id="launch-both-btn">Launch Both Campaigns</button>
+      <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
+        <label class="text-xs font-semibold text-slate-600 flex items-center gap-2">
+          Spot In-Store:
+          <input type="number" min="0" value="${drafts[0]?.spots ?? 1}" id="combined-instore-spots" class="w-20 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900" />
+        </label>
+        <label class="text-xs font-semibold text-slate-600 flex items-center gap-2">
+          Spot Ship-to-Home:
+          <input type="number" min="0" value="${drafts[1]?.spots ?? 1}" id="combined-ship-spots" class="w-20 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900" />
+        </label>
+        <button type="button" id="apply-combined-btn" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Apply &amp; Recalculate</button>
+        <button type="button" id="apply-split-btn" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Equal Split ($${combinedSummary.availableMonthlyBudget} max)</button>
+        <button type="button" id="launch-both-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">Launch Both Campaigns</button>
       </div>
     `;
     draftsContainer.appendChild(summaryCard);
+
+    document.getElementById('apply-combined-btn').addEventListener('click', () => {
+      const inStoreSpots = Number(document.getElementById('combined-instore-spots').value);
+      const shipSpots = Number(document.getElementById('combined-ship-spots').value);
+      void applyCombinedSpots(drafts, [inStoreSpots, shipSpots]);
+    });
+
+    document.getElementById('apply-split-btn').addEventListener('click', () => {
+      const maxEqualPerCampaign = Math.floor(
+        combinedSummary.availableMonthlyBudget /
+          drafts.reduce((sum, d) => sum + d.payPerCreator, 0),
+      );
+      void applyCombinedSpots(drafts, [maxEqualPerCampaign, maxEqualPerCampaign]);
+    });
 
     document.getElementById('launch-both-btn').addEventListener('click', () => {
       void launchBothDrafts(drafts);
     });
   }
+
   for (const draft of drafts) {
     const card = document.createElement('div');
-    card.className = 'card';
+    card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-6';
     card.id = `draft-${draft.id}`;
 
     const validationHtml = renderValidation(draft.validationResults);
     const assumptionsHtml = draft.assumptions.length
-      ? `<ul>${draft.assumptions
+      ? `<ul class="list-disc pl-5 space-y-1">${draft.assumptions
           .map(
             (a) =>
               `<li><strong>${a.field}</strong> = ${a.value} (${a.confirmed ? 'Confirmed' : 'Unconfirmed'}): ${a.reason}</li>`,
           )
           .join('')}</ul>`
-      : '<p>No unconfirmed assumptions.</p>';
+      : '<p class="text-slate-500">No unconfirmed assumptions.</p>';
 
     const budget = draft.budgetCalculation;
     const conflictHtml = budget.hasConflict
-      ? `<div class="status-box warning">
+      ? `<div class="mt-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
            <strong>Budget Conflict:</strong> ${budget.conflictReason}
-           <ul>${budget.options.map((o) => `<li>${o.description}</li>`).join('')}</ul>
+           <ul class="list-disc pl-5 mt-1.5 space-y-1">${budget.options.map((o) => `<li>${o.description}</li>`).join('')}</ul>
          </div>`
       : '';
 
+    const statusBadgeClass =
+      draft.status === 'launched'
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : draft.status === 'approved'
+          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+          : 'bg-slate-100 text-slate-700 border-slate-200';
+
     card.innerHTML = `
-      <h3>${draft.title} <small>(${draft.status})</small></h3>
-      <div class="grid">
-        <div class="metric"><strong>Type:</strong> ${draft.campaignType} / ${draft.creatorType}</div>
-        <div class="metric"><strong>Deliverables:</strong> ${draft.deliverables}</div>
-        <div class="metric"><strong>Pay / Creator:</strong> $${draft.payPerCreator}</div>
-        <div class="metric"><strong>Turnaround:</strong> ${draft.turnaroundDays} days</div>
-        <div class="metric"><strong>Dates:</strong> ${draft.campaignStartDate} to ${draft.campaignEndDate}</div>
-        <div class="metric"><strong>Max Reserved:</strong> $${budget.maxReserved} | <strong>Expected Spend:</strong> $${budget.expectedSpend}</div>
-        <div class="metric"><strong>Remaining ${budget.campaignMonth} Budget:</strong> $${budget.remainingBudgetAfterMaxReserved} (of $${budget.availableMonthlyBudget})</div>
-        <div class="metric"><strong>Goals:</strong> ${draft.goalContribution.adVideos} adVideos, ${draft.goalContribution.storeVisits} storeVisits</div>
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <h3 class="text-base font-bold text-slate-900">${draft.title}</h3>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase border ${statusBadgeClass}">${draft.status}</span>
       </div>
 
-      <p><strong>Creative Guidelines:</strong> ${draft.creativeGuidelines.join(' ')}</p>
-      <p><strong>Exact CTA:</strong> "${draft.cta}"</p>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Type</div><div class="font-semibold text-slate-900 mt-0.5">${draft.campaignType} / ${draft.creatorType}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Deliverables</div><div class="font-semibold text-slate-900 mt-0.5">${draft.deliverables}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Pay / Creator</div><div class="font-semibold text-slate-900 mt-0.5">$${draft.payPerCreator}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Turnaround</div><div class="font-semibold text-slate-900 mt-0.5">${draft.turnaroundDays} days</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Dates</div><div class="font-semibold text-slate-900 mt-0.5">${draft.campaignStartDate} to ${draft.campaignEndDate}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Max Reserved / Expected</div><div class="font-semibold text-slate-900 mt-0.5">$${budget.maxReserved} / $${budget.expectedSpend}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Remaining ${budget.campaignMonth}</div><div class="font-semibold text-slate-900 mt-0.5">$${budget.remainingBudgetAfterMaxReserved} / $${budget.availableMonthlyBudget}</div></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Goals</div><div class="font-semibold text-slate-900 mt-0.5">${draft.goalContribution.adVideos} vids, ${draft.goalContribution.storeVisits} visits</div></div>
+      </div>
+
+      <div class="text-sm text-slate-700 space-y-1">
+        <p><strong>Creative Guidelines:</strong> ${draft.creativeGuidelines.join(' ')}</p>
+        <p><strong>Exact CTA:</strong> <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">"${draft.cta}"</span></p>
+      </div>
 
       ${conflictHtml}
       ${validationHtml}
 
-      <details>
-        <summary>Assumptions &amp; Provenance</summary>
-        <h4>Assumptions</h4>
-        ${assumptionsHtml}
-        <h4>Provenance</h4>
-        <ul>${draft.provenance.map((p) => `<li><strong>${p.field}</strong> (${p.source}): ${p.detail}</li>`).join('')}</ul>
+      <details class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
+        <summary class="cursor-pointer font-semibold text-slate-800">Assumptions &amp; Provenance</summary>
+        <div class="mt-3 space-y-3 text-xs text-slate-700">
+          <div>
+            <h4 class="font-semibold text-slate-900 mb-1">Assumptions</h4>
+            ${assumptionsHtml}
+          </div>
+          <div>
+            <h4 class="font-semibold text-slate-900 mb-1">Provenance</h4>
+            <ul class="list-disc pl-5 space-y-1">${draft.provenance.map((p) => `<li><strong>${p.field}</strong> (${p.source}): ${p.detail}</li>`).join('')}</ul>
+          </div>
+        </div>
       </details>
 
-      <div class="row" style="margin-top: 1rem;">
-        <label>Spots: <input type="number" min="0" value="${draft.spots}" id="spots-${draft.id}" style="width: 70px; padding: 0.35rem;" /></label>
-        <button type="button" class="secondary" onclick="previewDraft('${draft.id}', false)">Preview &amp; Recalculate</button>
-        <button type="button" onclick="previewDraft('${draft.id}', true)">Approve Draft</button>
-        <button type="button" onclick="launchDraft('${draft.id}', ${draft.spots})">Launch Campaign</button>
+      <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
+        <label class="text-xs font-semibold text-slate-600 flex items-center gap-2">
+          Spots:
+          <input type="number" min="0" value="${draft.spots}" id="spots-${draft.id}" oninput="handleSpotsInput('${draft.id}', ${draft.spots})" class="w-20 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900" />
+        </label>
+        <span class="text-xs text-slate-500">Min: 1 · Max (by budget): ${draft.payPerCreator > 0 ? Math.floor(budget.availableMonthlyBudget / draft.payPerCreator) : 0}</span>
+        <button type="button" onclick="previewDraft('${draft.id}', false)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Preview &amp; Recalculate</button>
+        <button type="button" id="approve-btn-${draft.id}" onclick="previewDraft('${draft.id}', true)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Approve Draft</button>
+        <button type="button" id="launch-btn-${draft.id}" onclick="launchDraft('${draft.id}', ${draft.spots})" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Launch Campaign</button>
       </div>
     `;
 
@@ -167,12 +244,14 @@ function renderDrafts(drafts, combinedSummary) {
 
 function renderValidation(validation) {
   if (validation.valid && validation.warnings.length === 0) {
-    return '<div class="status-box success">Validation passed.</div>';
+    return '<div class="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">Validation passed.</div>';
   }
   const errors = validation.errors.map((e) => `<li>[Error] ${e.message}</li>`).join('');
   const warnings = validation.warnings.map((w) => `<li>[Warning] ${w.message}</li>`).join('');
-  const cls = validation.valid ? 'warning' : 'error';
-  return `<div class="status-box ${cls}"><ul>${errors}${warnings}</ul></div>`;
+  const cls = validation.valid
+    ? 'bg-amber-50 border-amber-200 text-amber-900'
+    : 'bg-rose-50 border-rose-200 text-rose-900';
+  return `<div class="mt-3 p-3 rounded-xl border text-sm ${cls}"><ul class="list-disc pl-5 space-y-1">${errors}${warnings}</ul></div>`;
 }
 
 window.previewDraft = async (draftId, approve) => {
@@ -190,8 +269,39 @@ window.previewDraft = async (draftId, approve) => {
     return;
   }
 
-  // Re-fetch all drafts for this build to keep UI in sync
   await loadDrafts(data.draft.buildId);
+};
+
+async function applyCombinedSpots(drafts, spotValues) {
+  for (let i = 0; i < drafts.length; i++) {
+    const spots = spotValues[i];
+    if (!Number.isInteger(spots) || spots < 0) {
+      alert('Please enter valid non-negative integer spots.');
+      return;
+    }
+
+    await fetch(`/api/drafts/${drafts[i].id}/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spots, confirmAssumptions: true, approve: false }),
+    });
+  }
+
+  await loadDrafts(drafts[0].buildId);
+}
+
+window.handleSpotsInput = (draftId, savedSpots) => {
+  const input = document.getElementById(`spots-${draftId}`);
+  const approveBtn = document.getElementById(`approve-btn-${draftId}`);
+  const launchBtn = document.getElementById(`launch-btn-${draftId}`);
+  const isDirty = Number(input.value) !== Number(savedSpots);
+
+  for (const btn of [approveBtn, launchBtn]) {
+    if (!btn) continue;
+    btn.disabled = isDirty;
+    btn.classList.toggle('opacity-50', isDirty);
+    btn.classList.toggle('cursor-not-allowed', isDirty);
+  }
 };
 
 window.launchDraft = async (draftId, expectedSpots) => {
@@ -207,13 +317,13 @@ window.launchDraft = async (draftId, expectedSpots) => {
   }
 
   launchModalBody.innerHTML = `
-    <div class="status-box success" style="margin-top: 0;">
-      <strong>Title:</strong> ${data.campaign.campaignSnapshot.title}<br/>
-      <strong>Campaign ID:</strong> ${data.campaign.id}<br/>
-      <strong>Draft ID:</strong> ${data.campaign.draftId}<br/>
-      <strong>Spots:</strong> ${data.campaign.campaignSnapshot.spots}<br/>
-      <strong>Launched At:</strong> ${data.campaign.launchedAt}<br/>
-      <strong>Already Launched:</strong> ${data.alreadyLaunched}
+    <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm space-y-1">
+      <div><strong>Title:</strong> ${data.campaign.campaignSnapshot.title}</div>
+      <div><strong>Campaign ID:</strong> <span class="font-mono text-xs">${data.campaign.id}</span></div>
+      <div><strong>Draft ID:</strong> <span class="font-mono text-xs">${data.campaign.draftId}</span></div>
+      <div><strong>Spots:</strong> ${data.campaign.campaignSnapshot.spots}</div>
+      <div><strong>Launched At:</strong> ${data.campaign.launchedAt}</div>
+      <div><strong>Already Launched:</strong> ${data.alreadyLaunched}</div>
     </div>
   `;
   launchModal.showModal();
@@ -240,10 +350,10 @@ async function launchBothDrafts(drafts) {
   launchModalBody.innerHTML = launched
     .map(
       (c) => `
-    <div class="status-box success" style="margin-top: 0.5rem;">
-      <strong>Title:</strong> ${c.campaignSnapshot.title}<br/>
-      <strong>Campaign ID:</strong> ${c.id}<br/>
-      <strong>Spots:</strong> ${c.campaignSnapshot.spots}
+    <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm space-y-1">
+      <div><strong>Title:</strong> ${c.campaignSnapshot.title}</div>
+      <div><strong>Campaign ID:</strong> <span class="font-mono text-xs">${c.id}</span></div>
+      <div><strong>Spots:</strong> ${c.campaignSnapshot.spots}</div>
     </div>`,
     )
     .join('');
@@ -257,18 +367,23 @@ async function loadCampaignHistory() {
     const res = await fetch('/api/campaigns');
     if (!res.ok) return;
     const data = await res.json();
-    if (!data.campaigns || data.campaigns.length === 0) {
-      campaignsHistorySection.classList.add('hidden');
+    const campaigns = data.campaigns || [];
+    historyCountBadge.textContent = String(campaigns.length);
+
+    if (campaigns.length === 0) {
+      campaignsHistoryContainer.innerHTML =
+        '<p class="text-sm text-slate-500">No campaigns launched yet.</p>';
       return;
     }
-    campaignsHistorySection.classList.remove('hidden');
-    campaignsHistoryContainer.innerHTML = data.campaigns
+
+    campaignsHistoryContainer.innerHTML = campaigns
       .map(
         (c) => `
-      <div class="metric" style="margin-bottom: 0.5rem;">
-        <strong>${c.campaignSnapshot.title}</strong> — ${c.campaignSnapshot.spots} spot(s) |
-        Max Reserved: $${c.campaignSnapshot.budgetCalculation.maxReserved} |
-        Launched: ${c.launchedAt} (ID: <code>${c.id}</code>)
+      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1">
+        <div class="font-semibold text-slate-900">${c.campaignSnapshot.title}</div>
+        <div class="text-xs text-slate-600">${c.campaignSnapshot.spots} spot(s) | Max Reserved: $${c.campaignSnapshot.budgetCalculation.maxReserved}</div>
+        <div class="text-[11px] font-mono text-slate-400">${c.launchedAt}</div>
+        <div class="text-[11px] font-mono text-slate-400 truncate">ID: ${c.id}</div>
       </div>`,
       )
       .join('');
@@ -278,7 +393,12 @@ async function loadCampaignHistory() {
 }
 
 function setBuildStatus(message, type) {
+  const styles = {
+    info: 'bg-slate-50 border-slate-200 text-slate-700',
+    success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+    error: 'bg-rose-50 border-rose-200 text-rose-800',
+  };
   buildStatusEl.textContent = message;
-  buildStatusEl.className = `status-box ${type}`.trim();
+  buildStatusEl.className = `mt-4 p-3.5 rounded-xl text-sm border ${styles[type] || styles.info}`;
   buildStatusEl.classList.remove('hidden');
 }
