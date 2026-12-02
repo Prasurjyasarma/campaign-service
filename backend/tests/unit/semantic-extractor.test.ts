@@ -3,8 +3,8 @@ import { createDatabase } from '../../src/config/database.js';
 import { SemanticExtractor } from '../../src/extractors/semantic.extractor.js';
 import type { BrandProfile } from '../../src/models/campaign.types.js';
 import { ProfileRepository } from '../../src/repositories/profile.repository.js';
-import { indexBrandProfile } from '../../src/services/knowledge-indexer.service.js';
 import {
+  indexBrandProfile,
   VectorStoreError,
   type KnowledgeChunk,
   type RetrievedChunk,
