@@ -15,10 +15,22 @@ npm --prefix backend install
 
 ## Startup
 
+### Option 1: Standard Startup (No Docker Required)
+
 Start the application (Express API + static frontend on `http://localhost:3000`) from the project root:
 
 ```bash
 npm start
+```
+
+If ChromaDB is not running, `SemanticExtractor` automatically falls back to explicit TypeScript brief parsing.
+
+### Option 2: With ChromaDB (Docker)
+
+If you have Docker running, start ChromaDB (persisted to `./chroma_data`) and the backend together:
+
+```bash
+docker run --rm -p 8000:8000 -v "$(pwd)/chroma_data:/data" chromadb/chroma & CHROMA_PID=$!; trap "kill $CHROMA_PID 2>/dev/null" EXIT; npm --prefix backend run dev
 ```
 
 ## Tests
