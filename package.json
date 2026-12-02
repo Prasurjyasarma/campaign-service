@@ -1,0 +1,12 @@
+{
+  "name": "northside-campaign-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Northside Noodle Campaign Service",
+  "scripts": {
+    "start": "npm --prefix backend start",
+    "dev": "npm --prefix backend run dev",
+    "build": "npm --prefix backend run build",
+    "test": "npm --prefix backend test"
+  }
+}

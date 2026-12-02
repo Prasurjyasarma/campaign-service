@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Northside Noodle Campaign Service</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Northside Noodle Campaign Service</h1>
+      <p class="subtitle">Submit a campaign brief, review drafts, confirm spots, preview, and launch.</p>
+    </header>
+
+    <section class="card">
+      <h2>1. Submit Campaign Brief</h2>
+      <form id="brief-form">
+        <label for="brief-input">Campaign Brief</label>
+        <textarea id="brief-input" rows="7" required>We are Northside Noodle and we want to run a December campaign around our Chili Crunch Ramen Kit and our December 12th tasting event.
+
+First, we want a few creators to visit our Wicker Park shop and post a Reel about the Chili Crunch Ramen Kit.
+Second, we want some creators to receive our Chili Crunch Ramen Kit at home and make short videos we can use for our ads.
+
+Our campaign budget is around $1,500.
+
+Creative instructions:
+- Show the steam and the crunch.
+- Do not show competitor brands on screen.
+- Every deliverable video must end with this exact CTA: "Come taste it with us on December 12th!"</textarea>
+
+        <div class="row">
+          <label for="mode-select">Extractor Mode:</label>
+          <select id="mode-select">
+            <option value="normal">Normal (instant fixture)</option>
+            <option value="slow">Slow (5s simulated delay)</option>
+            <option value="fail">Fail (simulated error)</option>
+          </select>
+          <button type="submit" id="submit-btn">Build Campaigns</button>
+        </div>
+      </form>
+      <div id="build-status" class="status-box hidden"></div>
+    </section>
+
+    <section id="drafts-section" class="hidden">
+      <h2>2. Generated Campaign Drafts</h2>
+      <div id="drafts-container"></div>
+    </section>
+
+    <section id="campaign-section" class="card hidden">
+      <h2>3. Launched Campaign</h2>
+      <div id="campaign-container"></div>
+    </section>
+  </main>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

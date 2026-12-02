@@ -1,0 +1,81 @@
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ZodError } from 'zod';
+import { createDatabase } from './config/database.js';
+import { FixtureExtractor } from './extractors/fixture.extractor.js';
+import { systemClock } from './models/campaign.types.js';
+import { BuildRepository } from './repositories/build.repository.js';
+import { CampaignRepository } from './repositories/campaign.repository.js';
+import { DraftRepository } from './repositories/draft.repository.js';
+import { ProfileRepository } from './repositories/profile.repository.js';
+import { createBuildRoutes } from './routes/build.routes.js';
+import { createCampaignRoutes } from './routes/campaign.routes.js';
+import { createDraftRoutes } from './routes/draft.routes.js';
+import { BuildService, NotFoundError } from './services/build.service.js';
+import { ConflictError, LaunchService, ValidationError } from './services/launch.service.js';
+import { BuildWorker } from './workers/build.worker.js';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+export function createApp(deps = {}) {
+    const app = express();
+    app.use(express.json());
+    const clock = deps.clock ?? systemClock;
+    const db = createDatabase(deps.dbPath ?? process.env.DB_PATH ?? './data/northside.db');
+    const buildRepo = new BuildRepository(db);
+    const draftRepo = new DraftRepository(db);
+    const campaignRepo = new CampaignRepository(db);
+    const profileRepo = new ProfileRepository(deps.profiles);
+    const extractor = deps.extractor ?? new FixtureExtractor();
+    const worker = new BuildWorker(db, buildRepo, draftRepo, profileRepo, extractor, clock);
+    const buildService = new BuildService(buildRepo, draftRepo, profileRepo, worker, clock);
+    const launchService = new LaunchService(db, draftRepo, campaignRepo, profileRepo, clock);
+    app.get('/api/health', (_req, res) => {
+        res.json({ status: 'ok' });
+    });
+    app.use('/api/builds', createBuildRoutes(buildService));
+    app.use('/api/drafts', createDraftRoutes(buildService, launchService));
+    app.use('/api/campaigns', createCampaignRoutes(launchService));
+    // Serve static frontend files
+    const frontendDir = path.resolve(__dirname, '../../frontend');
+    app.use(express.static(frontendDir));
+    // Structured error handler
+    app.use((err, _req, res, _next) => {
+        if (err instanceof ZodError) {
+            res.status(400).json({
+                error: 'ValidationError',
+                message: 'Invalid request payload.',
+                issues: err.issues,
+            });
+            return;
+        }
+        if (err instanceof NotFoundError) {
+            res.status(404).json({
+                error: 'NotFoundError',
+                message: err.message,
+            });
+            return;
+        }
+        if (err instanceof ConflictError) {
+            res.status(409).json({
+                error: 'ConflictError',
+                message: err.message,
+            });
+            return;
+        }
+        if (err instanceof ValidationError) {
+            res.status(422).json({
+                error: 'ValidationError',
+                message: err.message,
+                issues: err.details,
+            });
+            return;
+        }
+        const message = err instanceof Error ? err.message : 'Internal server error';
+        res.status(500).json({
+            error: 'InternalServerError',
+            message,
+        });
+    });
+    return app;
+}

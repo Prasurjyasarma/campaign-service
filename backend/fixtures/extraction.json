@@ -1,0 +1,104 @@
+{
+  "brandName": "Northside Noodle",
+  "campaignMonth": "2026-12",
+  "eventDate": "2026-12-12",
+  "briefBudget": 1500,
+  "creativeGuidelines": [
+    "Show the steam and the crunch.",
+    "Do not show competitor brands on screen."
+  ],
+  "cta": "Come taste it with us on December 12th!",
+  "mechanisms": [
+    {
+      "campaignType": "in_store",
+      "creatorType": "influencer",
+      "locationName": "Wicker Park",
+      "deliverable": "1 Reel",
+      "spots": null,
+      "spotsPhrase": "a few creators",
+      "provenance": [
+        {
+          "field": "campaignType",
+          "source": "brand_brief",
+          "detail": "visit our Wicker Park shop"
+        },
+        {
+          "field": "creatorType",
+          "source": "brand_brief",
+          "detail": "post a Reel"
+        },
+        {
+          "field": "locationName",
+          "source": "brand_brief",
+          "detail": "Wicker Park shop"
+        },
+        {
+          "field": "deliverable",
+          "source": "brand_brief",
+          "detail": "post a Reel"
+        },
+        {
+          "field": "spots",
+          "source": "brand_brief",
+          "detail": "a few creators (no exact count)"
+        }
+      ]
+    },
+    {
+      "campaignType": "ship_to_home",
+      "creatorType": "ugc",
+      "productName": "Chili Crunch Ramen Kit",
+      "spots": null,
+      "spotsPhrase": "some creators",
+      "provenance": [
+        {
+          "field": "campaignType",
+          "source": "brand_brief",
+          "detail": "receive our Chili Crunch Ramen Kit at home"
+        },
+        {
+          "field": "creatorType",
+          "source": "brand_brief",
+          "detail": "make short videos we can use for our ads"
+        },
+        {
+          "field": "productName",
+          "source": "brand_brief",
+          "detail": "Chili Crunch Ramen Kit"
+        },
+        {
+          "field": "spots",
+          "source": "brand_brief",
+          "detail": "some creators (no exact count)"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "field": "campaignMonth",
+      "source": "brand_brief",
+      "detail": "December campaign"
+    },
+    {
+      "field": "eventDate",
+      "source": "brand_brief",
+      "detail": "December 12th tasting event"
+    },
+    {
+      "field": "briefBudget",
+      "source": "brand_brief",
+      "detail": "around $1,500"
+    },
+    {
+      "field": "creativeGuidelines",
+      "source": "brand_brief",
+      "detail": "Show the steam and the crunch; Do not show competitor brands on screen"
+    },
+    {
+      "field": "cta",
+      "source": "brand_brief",
+      "detail": "Come taste it with us on December 12th!"
+    }
+  ]
+}
