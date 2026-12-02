@@ -1,14 +1,18 @@
 import { Router } from 'express';
 import { z } from 'zod';
-const previewSchema = z.object({
-    spots: z.number().int().optional(),
+const previewSchema = z
+    .object({
+    spots: z.number().int().max(1000).optional(),
     confirmAssumptions: z.boolean().optional(),
     approve: z.boolean().optional(),
-});
-const launchSchema = z.object({
-    expectedUpdatedAt: z.string().optional(),
-    expectedSpots: z.number().int().optional(),
-});
+})
+    .strict();
+const launchSchema = z
+    .object({
+    expectedUpdatedAt: z.string().datetime().optional(),
+    expectedSpots: z.number().int().positive().max(1000).optional(),
+})
+    .strict();
 export function createDraftRoutes(buildService, launchService) {
     const router = Router();
     router.get('/:id', (req, res, next) => {

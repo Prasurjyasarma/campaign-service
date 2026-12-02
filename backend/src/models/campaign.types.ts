@@ -2,7 +2,14 @@ export type CampaignType = 'in_store' | 'ship_to_home';
 export type CreatorType = 'influencer' | 'ugc';
 export type BuildStatus = 'processing' | 'completed' | 'failed';
 export type DraftStatus = 'draft' | 'approved' | 'launched';
-export type ProvenanceSource = 'brand_brief' | 'brand_profile' | 'system_default' | 'explicit_assumption';
+export type ProvenanceSource =
+  | 'brand_brief'
+  | 'brand_profile'
+  | 'system_default'
+  | 'explicit_assumption'
+  | 'chromadb'
+  | 'vector_knowledge'
+  | 'fallback';
 
 export interface Clock {
   now(): Date;

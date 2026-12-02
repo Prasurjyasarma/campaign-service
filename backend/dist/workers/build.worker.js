@@ -39,7 +39,10 @@ export class BuildWorker {
             if (!profile) {
                 throw new Error(`Unknown brand profile: ${build.brandId}`);
             }
-            const extraction = await this.extractor.extract(build.brief, options);
+            const extraction = await this.extractor.extract(build.brief, {
+                ...options,
+                brandId: build.brandId,
+            });
             const drafts = planCampaignDrafts(build.id, extraction, profile, this.clock);
             const nowIso = this.clock.now().toISOString();
             withTransaction(this.db, () => {

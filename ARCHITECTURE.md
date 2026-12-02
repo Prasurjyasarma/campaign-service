@@ -52,6 +52,7 @@ flowchart TD
         Build[Build Service]
         Worker[Background Worker]
         Extractor[Extractor Interface]
+        Semantic[Semantic Extractor]
         Fixture[Fixture Extractor]
 
         Planner[Campaign Planner]
@@ -74,6 +75,7 @@ flowchart TD
 
     Build --> Worker
     Worker --> Extractor
+    Extractor --> Semantic
     Extractor --> Fixture
     Worker --> Planner
 
@@ -128,7 +130,8 @@ northside-campaign-service/
 │   │   │
 │   │   ├── extractors/
 │   │   │   ├── extractor.interface.ts
-│   │   │   └── fixture.extractor.ts
+│   │   │   ├── fixture.extractor.ts
+│   │   │   └── semantic.extractor.ts
 │   │   │
 │   │   ├── validators/
 │   │   │   └── campaign.validator.ts
@@ -597,9 +600,9 @@ The root route `/` serves the frontend.
 
 **Reason:** The assignment is time-boxed and runs locally. A modular monolith provides separation of responsibilities without unnecessary deployment and communication complexity.
 
-### Decision 2: Fixture-based extractor
+### Decision 2: Semantic + rule-based extractor behind an interface
 
-**Decision:** Implement an extractor interface with the supplied fixture implementation.
+**Decision:** Implement `SemanticExtractor` (local Sentence Transformers embeddings + ChromaDB semantic retrieval + deterministic TypeScript regex/dictionary parsing, with no LLM) as the default `BriefExtractor`, while keeping `FixtureExtractor` available via `EXTRACTOR_TYPE=fixture` and in tests.
 
 **Alternatives:** Depend on a hosted LLM API or implement a real model integration.
 

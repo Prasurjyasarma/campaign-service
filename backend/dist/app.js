@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ZodError } from 'zod';
 import { createDatabase } from './config/database.js';
 import { FixtureExtractor } from './extractors/fixture.extractor.js';
+import { SemanticExtractor } from './extractors/semantic.extractor.js';
 import { systemClock } from './models/campaign.types.js';
 import { BuildRepository } from './repositories/build.repository.js';
 import { CampaignRepository } from './repositories/campaign.repository.js';
@@ -13,7 +14,10 @@ import { createBuildRoutes } from './routes/build.routes.js';
 import { createCampaignRoutes } from './routes/campaign.routes.js';
 import { createDraftRoutes } from './routes/draft.routes.js';
 import { BuildService, NotFoundError } from './services/build.service.js';
+import { SentenceTransformerEmbeddingService } from './services/embedding.service.js';
+import { indexBrandProfile } from './services/knowledge-indexer.service.js';
 import { ConflictError, LaunchService, ValidationError } from './services/launch.service.js';
+import { ChromaVectorStore } from './services/vector-store.service.js';
 import { BuildWorker } from './workers/build.worker.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,7 +30,24 @@ export function createApp(deps = {}) {
     const draftRepo = new DraftRepository(db);
     const campaignRepo = new CampaignRepository(db);
     const profileRepo = new ProfileRepository(db, deps.profiles);
-    const extractor = deps.extractor ?? new FixtureExtractor();
+    let extractor;
+    if (deps.extractor) {
+        extractor = deps.extractor;
+    }
+    else if (process.env.EXTRACTOR_TYPE === 'fixture') {
+        extractor = new FixtureExtractor();
+    }
+    else {
+        const embeddings = new SentenceTransformerEmbeddingService();
+        const vectorStore = new ChromaVectorStore(embeddings);
+        extractor = new SemanticExtractor(vectorStore, profileRepo);
+        const defaultProfile = profileRepo.findById('northside-noodle');
+        if (defaultProfile) {
+            void indexBrandProfile(vectorStore, defaultProfile).catch(() => {
+                // ChromaDB may not be running in all environments; extractor degrades gracefully
+            });
+        }
+    }
     const worker = new BuildWorker(db, buildRepo, draftRepo, profileRepo, extractor, clock);
     const buildService = new BuildService(buildRepo, draftRepo, profileRepo, worker, clock);
     const launchService = new LaunchService(db, draftRepo, campaignRepo, profileRepo, clock);
