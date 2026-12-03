@@ -130,9 +130,67 @@ export function validateDraft(
     });
   }
 
+  // 10. CTA date mentioning a closed period for in_store drafts
+  if (draft.campaignType === 'in_store' && draft.cta) {
+    const location = profile.locations.find(
+      (loc) => loc.id === draft.locationId || loc.name === draft.locationName,
+    );
+    const closedPeriods = location?.closedPeriods ?? [];
+    if (closedPeriods.length > 0) {
+      const ctaDates = extractDatesFromText(draft.cta, draft.campaignMonth);
+      for (const ctaDate of ctaDates) {
+        const hit = closedPeriods.find(
+          (cp) => ctaDate >= cp.startDate && ctaDate <= cp.endDate,
+        );
+        if (hit) {
+          warnings.push({
+            code: 'CTA_CLOSED_PERIOD_CONFLICT',
+            field: 'cta',
+            message: `CTA mentions "${ctaDate}", which falls within a closed period at ${location!.name} (${hit.startDate} to ${hit.endDate}${hit.reason ? `: ${hit.reason}` : ''}). Consider updating the CTA via Edit Draft.`,
+            severity: 'warning',
+          });
+          break;
+        }
+      }
+    }
+  }
+
   return {
     valid: errors.length === 0,
     errors,
     warnings,
   };
+}
+
+const MONTH_MAP: Record<string, string> = {
+  jan: '01', january: '01',
+  feb: '02', february: '02',
+  mar: '03', march: '03',
+  apr: '04', april: '04',
+  may: '05',
+  jun: '06', june: '06',
+  jul: '07', july: '07',
+  aug: '08', august: '08',
+  sep: '09', sept: '09', september: '09',
+  oct: '10', october: '10',
+  nov: '11', november: '11',
+  dec: '12', december: '12',
+};
+
+function extractDatesFromText(text: string, campaignMonth: string): string[] {
+  const results: string[] = [];
+  const isoMatches = text.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g);
+  for (const m of isoMatches) {
+    results.push(m[1]);
+  }
+  const year = campaignMonth.slice(0, 4) || '2026';
+  const monthDayRegex = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b/gi;
+  for (const m of text.matchAll(monthDayRegex)) {
+    const mm = MONTH_MAP[m[1].toLowerCase()];
+    const dd = m[2].padStart(2, '0');
+    if (mm) {
+      results.push(`${year}-${mm}-${dd}`);
+    }
+  }
+  return results;
 }

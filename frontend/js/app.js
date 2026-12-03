@@ -663,13 +663,38 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
     }
   };
 
-  window.openEditDraftModal = function (draft) {
+  window.openEditDraftModal = async function (draft) {
     if (!editDraftModal || !draft) return;
     document.getElementById('edit-draft-id').value = draft.id;
     document.getElementById('edit-draft-spots').value = draft.spots;
     document.getElementById('edit-draft-pay').value = draft.payPerCreator;
     document.getElementById('edit-draft-turnaround').value = draft.turnaroundDays;
     document.getElementById('edit-draft-deliverables').value = draft.deliverables;
+    const ctaWrapper = document.getElementById('edit-draft-cta-wrapper');
+    const ctaInput = document.getElementById('edit-draft-cta');
+    if (ctaWrapper && ctaInput) {
+      if (draft.campaignType === 'in_store') {
+        ctaWrapper.classList.remove('hidden');
+        ctaInput.value = draft.cta ?? '';
+      } else {
+        ctaWrapper.classList.add('hidden');
+        ctaInput.value = '';
+      }
+    }
+    const locWrapper = document.getElementById('edit-draft-location-wrapper');
+    const locSelect = document.getElementById('edit-draft-location');
+    if (locWrapper && locSelect) {
+      if (draft.campaignType === 'in_store') {
+        const profile = await getBrandProfile(draft.brandId);
+        locSelect.innerHTML = (profile?.locations || [])
+          .map((loc) => `<option value="${loc.id}" ${loc.id === draft.locationId ? 'selected' : ''}>${loc.name}</option>`)
+          .join('');
+        locWrapper.classList.remove('hidden');
+      } else {
+        locWrapper.classList.add('hidden');
+        locSelect.innerHTML = '';
+      }
+    }
     editDraftModal.showModal();
   };
 
@@ -683,6 +708,16 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
         turnaroundDays: Number(document.getElementById('edit-draft-turnaround').value),
         deliverables: document.getElementById('edit-draft-deliverables').value,
       };
+      const ctaWrapper = document.getElementById('edit-draft-cta-wrapper');
+      const ctaInput = document.getElementById('edit-draft-cta');
+      if (ctaWrapper && ctaInput && !ctaWrapper.classList.contains('hidden')) {
+        payload.cta = ctaInput.value;
+      }
+      const locWrapper = document.getElementById('edit-draft-location-wrapper');
+      const locSelect = document.getElementById('edit-draft-location');
+      if (locWrapper && locSelect && !locWrapper.classList.contains('hidden') && locSelect.value) {
+        payload.locationId = locSelect.value;
+      }
       const res = await fetch(`/api/drafts/${draftId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

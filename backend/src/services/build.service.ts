@@ -188,6 +188,15 @@ export class BuildService {
       updatedAt: this.clock.now().toISOString(),
     };
 
+    if (patch.locationId) {
+      const matchedLoc = profile.locations.find((loc) => loc.id === patch.locationId);
+      if (matchedLoc) {
+        updated.locationId = matchedLoc.id;
+        updated.locationName = matchedLoc.name;
+        updated.openingHours = matchedLoc.openingHours ?? null;
+      }
+    }
+
     const provenance: ProvenanceEntry[] = [...draft.provenance];
     for (const [field, value] of Object.entries(patch)) {
       if (value === undefined) continue;

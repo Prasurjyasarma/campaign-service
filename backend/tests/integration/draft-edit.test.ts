@@ -78,6 +78,20 @@ describe('6-spot validation rule', () => {
       }),
     );
   });
+
+  it('warns with CTA_CLOSED_PERIOD_CONFLICT when in_store CTA mentions a date in a closedPeriod', () => {
+    const draft = makeValidDraft({
+      cta: 'Come taste it with us on December 12th!',
+    });
+    const result = validateDraft(draft, DEFAULT_NORTHSIDE_PROFILE);
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'CTA_CLOSED_PERIOD_CONFLICT',
+        field: 'cta',
+        severity: 'warning',
+      }),
+    );
+  });
 });
 
 describe('PATCH /api/drafts/:id', () => {
