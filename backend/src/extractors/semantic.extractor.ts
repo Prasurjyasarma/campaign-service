@@ -477,23 +477,28 @@ export class SemanticExtractor implements BriefExtractor {
     provenance?: ProvenanceEntry[],
   ): string | undefined {
     const lowerBrief = brief.toLowerCase();
+    const matched: string[] = [];
 
     for (const loc of profile?.locations ?? []) {
-      if (lowerBrief.includes(loc.name.toLowerCase())) {
+      if (lowerBrief.includes(loc.name.toLowerCase()) && !matched.includes(loc.name)) {
+        matched.push(loc.name);
         provenance?.push({ field: 'locationName', source: 'brand_brief', detail: loc.name });
-        return loc.name;
       }
     }
 
     for (const chunk of chunks) {
       const locName = chunk.metadata.locationName;
-      if (typeof locName === 'string' && lowerBrief.includes(locName.toLowerCase())) {
+      if (
+        typeof locName === 'string' &&
+        lowerBrief.includes(locName.toLowerCase()) &&
+        !matched.includes(locName)
+      ) {
+        matched.push(locName);
         provenance?.push({ field: 'locationName', source: 'brand_brief', detail: locName });
-        return locName;
       }
     }
 
-    return undefined;
+    return matched[0];
   }
 
   private findProductName(

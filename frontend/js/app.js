@@ -146,6 +146,44 @@ function renderDrafts(drafts, combinedSummary) {
   }
   draftsContainer.innerHTML = '';
 
+  const inStoreDraft = drafts.find((d) => d.campaignType === 'in_store' || d.campaignType === 'in-store');
+  const mentionedLocations = inStoreDraft
+    ? [...new Set(
+        (inStoreDraft.provenance || [])
+          .filter((p) => p.field === 'locationName' && p.source === 'brand_brief')
+          .map((p) => p.detail),
+      )]
+    : [];
+  const locationMentioned = mentionedLocations.length === 1;
+  const locationNoteEl = document.getElementById('build-location-note');
+  if (locationNoteEl) {
+    if (inStoreDraft && mentionedLocations.length === 0) {
+      locationNoteEl.className = 'mt-3 p-3.5 rounded-xl text-sm border bg-amber-50 border-amber-200 text-amber-900';
+      locationNoteEl.innerHTML = '<strong>Location Defaulted:</strong> Location was not mentioned in the brief; defaulted to all brand locations.';
+    } else if (inStoreDraft && mentionedLocations.length > 1) {
+      locationNoteEl.className = 'mt-3 p-3.5 rounded-xl text-sm border bg-amber-50 border-amber-200 text-amber-900';
+      locationNoteEl.innerHTML = `<strong>Multiple Locations:</strong> Multiple locations mentioned in the brief (${mentionedLocations.join(', ')}).`;
+    } else {
+      locationNoteEl.className = 'hidden mt-3 p-3.5 rounded-xl text-sm border bg-amber-50 border-amber-200 text-amber-900';
+      locationNoteEl.innerHTML = '';
+    }
+  }
+
+  const wickerCard = `
+    <div class="bg-white p-2.5 rounded-lg border border-slate-200/80">
+      <div class="font-semibold text-slate-900">Wicker Park <span class="text-xs font-normal text-slate-400">(loc_wicker)</span></div>
+      <div class="text-xs text-slate-600 mt-1">Mon–Thu: 11:00–21:00 &middot; Fri–Sat: 11:00–23:00 &middot; Sun: Closed</div>
+    </div>`;
+  const loganCard = `
+    <div class="bg-amber-50/60 p-2.5 rounded-lg border border-amber-200">
+      <div class="font-semibold text-slate-900">Logan Square <span class="text-xs font-normal text-slate-400">(loc_logan)</span></div>
+      <div class="text-xs text-amber-800 mt-1">Open hours not set &mdash; please provide open hours before launching.</div>
+    </div>`;
+  const selectedLocName = inStoreDraft?.locationName?.toLowerCase() || '';
+  const locationsHtml = locationMentioned
+    ? (selectedLocName.includes('logan') ? loganCard : wickerCard)
+    : `${wickerCard}${loganCard}`;
+
   if (combinedSummary) {
     const summaryCard = document.createElement('div');
     summaryCard.className = 'bg-white rounded-2xl border border-indigo-200 shadow-sm p-6';
@@ -177,15 +215,8 @@ function renderDrafts(drafts, combinedSummary) {
       </div>
       <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-sm mt-3">
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Locations &amp; Open Hours</div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="bg-white p-2.5 rounded-lg border border-slate-200/80">
-            <div class="font-semibold text-slate-900">Wicker Park <span class="text-xs font-normal text-slate-400">(loc_wicker)</span></div>
-            <div class="text-xs text-slate-600 mt-1">Mon–Thu: 11:00–21:00 &middot; Fri–Sat: 11:00–23:00 &middot; Sun: Closed</div>
-          </div>
-          <div class="bg-amber-50/60 p-2.5 rounded-lg border border-amber-200">
-            <div class="font-semibold text-slate-900">Logan Square <span class="text-xs font-normal text-slate-400">(loc_logan)</span></div>
-            <div class="text-xs text-amber-800 mt-1">Open hours not set &mdash; please provide open hours before launching.</div>
-          </div>
+        <div class="grid grid-cols-1 ${locationMentioned ? 'md:grid-cols-1' : 'md:grid-cols-2'} gap-3">
+          ${locationsHtml}
         </div>
       </div>
       <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
@@ -292,15 +323,8 @@ function renderDrafts(drafts, combinedSummary) {
         draft.campaignType === 'in_store' || draft.campaignType === 'in-store'
           ? `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-sm mb-4">
               <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Locations &amp; Open Hours</div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div class="bg-white p-2.5 rounded-lg border border-slate-200/80">
-                  <div class="font-semibold text-slate-900">Wicker Park <span class="text-xs font-normal text-slate-400">(loc_wicker)</span></div>
-                  <div class="text-xs text-slate-600 mt-1">Mon–Thu: 11:00–21:00 &middot; Fri–Sat: 11:00–23:00 &middot; Sun: Closed</div>
-                </div>
-                <div class="bg-amber-50/60 p-2.5 rounded-lg border border-amber-200">
-                  <div class="font-semibold text-slate-900">Logan Square <span class="text-xs font-normal text-slate-400">(loc_logan)</span></div>
-                  <div class="text-xs text-amber-800 mt-1">Open hours not set &mdash; please provide open hours before launching.</div>
-                </div>
+              <div class="grid grid-cols-1 ${locationMentioned ? 'md:grid-cols-1' : 'md:grid-cols-2'} gap-3">
+                ${locationsHtml}
               </div>
             </div>`
           : ''
