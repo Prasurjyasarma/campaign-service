@@ -24,7 +24,10 @@ export const DEFAULT_NORTHSIDE_PROFILE: BrandProfile = {
     {
       id: 'loc_logan',
       name: 'Logan Square',
-      openingHours: {},
+      openingHours: {
+        mon: ['11:00-21:00'],
+        tue: ['11:00-21:00'],
+      },
     },
   ],
   products: [

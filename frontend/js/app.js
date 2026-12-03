@@ -114,7 +114,53 @@ async function loadDrafts(buildId) {
   draftsSection.classList.remove('hidden');
 }
 
-function renderDrafts(drafts, combinedSummary) {
+let cachedBrandProfile = null;
+async function getBrandProfile(brandId = 'northside-noodle') {
+  if (cachedBrandProfile && cachedBrandProfile.brandId === brandId) {
+    return cachedBrandProfile;
+  }
+  try {
+    const res = await fetch(`/api/profiles/${brandId}`);
+    if (res.ok) {
+      cachedBrandProfile = await res.json();
+      return cachedBrandProfile;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function formatOpeningHours(openingHours) {
+  if (!openingHours || Object.keys(openingHours).length === 0) {
+    return null;
+  }
+  return Object.entries(openingHours)
+    .map(([day, span]) => {
+      const label = day.charAt(0).toUpperCase() + day.slice(1);
+      const val = Array.isArray(span) ? (span.length > 0 ? span.join(', ') : 'Closed') : span;
+      return `${label}: ${val}`;
+    })
+    .join(' · ');
+}
+
+function renderLocationCard(loc) {
+  const formatted = formatOpeningHours(loc.openingHours);
+  if (!formatted) {
+    return `
+      <div class="bg-amber-50/60 p-2.5 rounded-lg border border-amber-200">
+        <div class="font-semibold text-slate-900">${loc.name} <span class="text-xs font-normal text-slate-400">(${loc.id})</span></div>
+        <div class="text-xs text-amber-800 mt-1">Open hours not set &mdash; please provide open hours before launching.</div>
+      </div>`;
+  }
+  return `
+    <div class="bg-white p-2.5 rounded-lg border border-slate-200/80">
+      <div class="font-semibold text-slate-900">${loc.name} <span class="text-xs font-normal text-slate-400">(${loc.id})</span></div>
+      <div class="text-xs text-slate-600 mt-1">${formatted}</div>
+    </div>`;
+}
+
+async function renderDrafts(drafts, combinedSummary) {
   const firstBudget = drafts?.[0]?.budgetCalculation;
   if (firstBudget) {
     const commitmentsEl = document.getElementById('profileCommitmentsValue');
@@ -169,20 +215,12 @@ function renderDrafts(drafts, combinedSummary) {
     }
   }
 
-  const wickerCard = `
-    <div class="bg-white p-2.5 rounded-lg border border-slate-200/80">
-      <div class="font-semibold text-slate-900">Wicker Park <span class="text-xs font-normal text-slate-400">(loc_wicker)</span></div>
-      <div class="text-xs text-slate-600 mt-1">Mon–Thu: 11:00–21:00 &middot; Fri–Sat: 11:00–23:00 &middot; Sun: Closed</div>
-    </div>`;
-  const loganCard = `
-    <div class="bg-amber-50/60 p-2.5 rounded-lg border border-amber-200">
-      <div class="font-semibold text-slate-900">Logan Square <span class="text-xs font-normal text-slate-400">(loc_logan)</span></div>
-      <div class="text-xs text-amber-800 mt-1">Open hours not set &mdash; please provide open hours before launching.</div>
-    </div>`;
-  const selectedLocName = inStoreDraft?.locationName?.toLowerCase() || '';
-  const locationsHtml = locationMentioned
-    ? (selectedLocName.includes('logan') ? loganCard : wickerCard)
-    : `${wickerCard}${loganCard}`;
+  const brandProfile = await getBrandProfile('northside-noodle');
+  const dbLocations = brandProfile?.locations || [];
+  const locationsToRender = locationMentioned
+    ? dbLocations.filter((l) => l.name.toLowerCase() === (inStoreDraft?.locationName || '').toLowerCase())
+    : dbLocations;
+  const locationsHtml = locationsToRender.map(renderLocationCard).join('');
 
   if (combinedSummary) {
     const summaryCard = document.createElement('div');

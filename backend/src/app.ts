@@ -67,6 +67,15 @@ export function createApp(deps: AppDependencies = {}) {
     res.json({ status: 'ok' });
   });
 
+  app.get('/api/profiles/:brandId', (req, res) => {
+    const profile = profileRepo.findById(req.params.brandId);
+    if (!profile) {
+      res.status(404).json({ error: 'NotFound', message: 'Brand profile not found.' });
+      return;
+    }
+    res.json(profile);
+  });
+
   app.use('/api/builds', createBuildRoutes(buildService));
   app.use('/api/drafts', createDraftRoutes(buildService, launchService));
   app.use('/api/campaigns', createCampaignRoutes(launchService));
