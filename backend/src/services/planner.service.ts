@@ -43,12 +43,29 @@ export function planCampaignDrafts(
     let locationId: string | null = null;
     let locationName: string | null = mech.locationName ?? null;
     if (mech.campaignType === 'in_store') {
-      const matchedLoc = profile.locations.find(
-        (l) => l.name.toLowerCase() === (mech.locationName ?? '').toLowerCase(),
-      );
+      const matchedLoc = mech.locationName
+        ? profile.locations.find(
+            (l) => l.name.toLowerCase() === mech.locationName!.toLowerCase(),
+          )
+        : (profile.locations.find(
+            (l) => l.openingHours && Object.keys(l.openingHours).length > 0,
+          ) ?? profile.locations[0]);
       if (matchedLoc) {
         locationId = matchedLoc.id;
         locationName = matchedLoc.name;
+        if (!mech.locationName) {
+          provenance.push({
+            field: 'locationName',
+            source: 'brand_profile',
+            detail: `Defaulted to ${matchedLoc.name} (${matchedLoc.id})`,
+          });
+          assumptions.push({
+            field: 'locationName',
+            value: matchedLoc.name,
+            reason: 'No location was mentioned in the brief; defaulted to primary brand location.',
+            confirmed: false,
+          });
+        }
       }
     }
 
