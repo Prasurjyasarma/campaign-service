@@ -153,9 +153,16 @@ function renderDrafts(drafts, combinedSummary) {
     const conflictStyle = isHardExceeded
       ? 'bg-rose-50 border-rose-200 text-rose-900'
       : 'bg-amber-50 border-amber-200 text-amber-900';
-    const conflictHtml = combinedSummary.hasConflict
-      ? `<div class="mt-4 p-3.5 rounded-xl border text-sm ${conflictStyle}"><strong>Combined Budget Conflict:</strong> ${combinedSummary.conflictReason}</div>`
-      : '';
+    const conflictEl = document.getElementById('build-budget-conflict');
+    if (conflictEl) {
+      if (combinedSummary.hasConflict) {
+        conflictEl.className = `mt-4 p-3.5 rounded-xl text-sm border ${conflictStyle}`;
+        conflictEl.innerHTML = `<strong>Combined Budget Conflict:</strong> ${combinedSummary.conflictReason}`;
+      } else {
+        conflictEl.className = 'hidden mt-4 p-3.5 rounded-xl text-sm border';
+        conflictEl.innerHTML = '';
+      }
+    }
     const allApproved = drafts.every((d) => d.status === 'approved');
     summaryCard.innerHTML = `
       <div class="flex items-center justify-between gap-2 mb-4">
@@ -168,7 +175,19 @@ function renderDrafts(drafts, combinedSummary) {
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Remaining ${combinedSummary.campaignMonth}</div><div class="font-bold text-slate-900 mt-0.5">$${combinedSummary.remainingBudgetAfterMaxReserved} <span class="text-xs font-normal text-slate-500">/ $${combinedSummary.availableMonthlyBudget}</span></div></div>
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Combined Goals</div><div class="font-bold text-slate-900 mt-0.5">${combinedSummary.totalGoals.adVideos}/${combinedSummary.totalGoals.monthlyTargets.adVideos} vids, ${combinedSummary.totalGoals.storeVisits}/${combinedSummary.totalGoals.monthlyTargets.storeVisits} visits</div></div>
       </div>
-      ${conflictHtml}
+      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-sm mt-3">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Locations &amp; Open Hours</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-white p-2.5 rounded-lg border border-slate-200/80">
+            <div class="font-semibold text-slate-900">Wicker Park <span class="text-xs font-normal text-slate-400">(loc_wicker)</span></div>
+            <div class="text-xs text-slate-600 mt-1">Mon–Thu: 11:00–21:00 &middot; Fri–Sat: 11:00–23:00 &middot; Sun: Closed</div>
+          </div>
+          <div class="bg-amber-50/60 p-2.5 rounded-lg border border-amber-200">
+            <div class="font-semibold text-slate-900">Logan Square <span class="text-xs font-normal text-slate-400">(loc_logan)</span></div>
+            <div class="text-xs text-amber-800 mt-1">Open hours not set &mdash; please provide open hours before launching.</div>
+          </div>
+        </div>
+      </div>
       <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
         <label class="text-xs font-semibold text-slate-600 flex items-center gap-2">
           Spot In-Store:
@@ -216,7 +235,12 @@ function renderDrafts(drafts, combinedSummary) {
     card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-6';
     card.id = `draft-${draft.id}`;
 
-    const validationHtml = renderValidation(draft.validationResults);
+    const nonBudgetValidation = {
+      ...draft.validationResults,
+      errors: (draft.validationResults?.errors || []).filter((e) => e.code !== 'BUDGET_CONFLICT'),
+      warnings: (draft.validationResults?.warnings || []).filter((w) => w.code !== 'BUDGET_CONFLICT'),
+    };
+    const validationHtml = renderValidation(nonBudgetValidation);
     const assumptionsHtml = draft.assumptions.length
       ? `<ul class="list-disc pl-5 space-y-1">${draft.assumptions
           .map(
@@ -264,12 +288,29 @@ function renderDrafts(drafts, combinedSummary) {
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-sm"><div class="text-xs text-slate-500">Goals</div><div class="font-semibold text-slate-900 mt-0.5">${draft.goalContribution.adVideos} vids, ${draft.goalContribution.storeVisits} visits</div></div>
       </div>
 
+      ${
+        draft.campaignType === 'in_store' || draft.campaignType === 'in-store'
+          ? `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-sm mb-4">
+              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Locations &amp; Open Hours</div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="bg-white p-2.5 rounded-lg border border-slate-200/80">
+                  <div class="font-semibold text-slate-900">Wicker Park <span class="text-xs font-normal text-slate-400">(loc_wicker)</span></div>
+                  <div class="text-xs text-slate-600 mt-1">Mon–Thu: 11:00–21:00 &middot; Fri–Sat: 11:00–23:00 &middot; Sun: Closed</div>
+                </div>
+                <div class="bg-amber-50/60 p-2.5 rounded-lg border border-amber-200">
+                  <div class="font-semibold text-slate-900">Logan Square <span class="text-xs font-normal text-slate-400">(loc_logan)</span></div>
+                  <div class="text-xs text-amber-800 mt-1">Open hours not set &mdash; please provide open hours before launching.</div>
+                </div>
+              </div>
+            </div>`
+          : ''
+      }
+
       <div class="text-sm text-slate-700 space-y-1">
         <p><strong>Creative Guidelines:</strong> ${draft.creativeGuidelines.join(' ')}</p>
         <p><strong>CTA:</strong> <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">"${draft.cta}"</span></p>
       </div>
 
-      ${conflictHtml}
       ${validationHtml}
 
       <details class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
