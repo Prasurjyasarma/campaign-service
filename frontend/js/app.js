@@ -567,15 +567,23 @@ async function loadCampaignHistory() {
     }
 
     campaignsHistoryContainer.innerHTML = campaigns
-      .map(
-        (c) => `
+      .map((c) => {
+        const snap = c.campaignSnapshot;
+        const dateRange =
+          snap.campaignStartDate && snap.campaignEndDate
+            ? `${snap.campaignStartDate} to ${snap.campaignEndDate}`
+            : snap.campaignMonth || '';
+        const hours = snap.openingHours ? formatOpeningHours(snap.openingHours) : null;
+        return `
       <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1">
-        <div class="font-semibold text-slate-900">${c.campaignSnapshot.title}</div>
-        <div class="text-xs text-slate-600">${c.campaignSnapshot.spots} spot(s) | Max Reserved: $${c.campaignSnapshot.budgetCalculation.maxReserved}</div>
+        <div class="font-semibold text-slate-900">${snap.title}</div>
+        <div class="text-xs text-slate-600">${snap.spots} spot(s) | Max Reserved: $${snap.budgetCalculation.maxReserved}</div>
+        ${dateRange ? `<div class="text-xs text-slate-600">Dates: ${dateRange}</div>` : ''}
+        ${hours ? `<div class="text-[11px] text-slate-500">Open Hours: ${hours}</div>` : ''}
         <div class="text-[11px] font-mono text-slate-400">${c.launchedAt}</div>
         <div class="text-[11px] font-mono text-slate-400 truncate">ID: ${c.id}</div>
-      </div>`,
-      )
+      </div>`;
+      })
       .join('');
   } catch {
     // ignore background history load errors

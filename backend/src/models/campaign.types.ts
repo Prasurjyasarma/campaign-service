@@ -161,6 +161,7 @@ export interface CampaignDraft {
   creatorType: CreatorType;
   locationId: string | null;
   locationName: string | null;
+  openingHours?: Record<string, string | string[]> | null;
   productId: string | null;
   productName: string | null;
   productValue: number | null;

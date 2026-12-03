@@ -42,6 +42,7 @@ export function planCampaignDrafts(
     // Location resolution for in_store
     let locationId: string | null = null;
     let locationName: string | null = mech.locationName ?? null;
+    let openingHours: Record<string, string | string[]> | null = null;
     if (mech.campaignType === 'in_store') {
       const matchedLoc = mech.locationName
         ? profile.locations.find(
@@ -53,6 +54,7 @@ export function planCampaignDrafts(
       if (matchedLoc) {
         locationId = matchedLoc.id;
         locationName = matchedLoc.name;
+        openingHours = matchedLoc.openingHours ?? null;
         if (!mech.locationName) {
           provenance.push({
             field: 'locationName',
@@ -177,6 +179,7 @@ export function planCampaignDrafts(
       creatorType: mech.creatorType,
       locationId,
       locationName,
+      openingHours,
       productId,
       productName,
       productValue,
