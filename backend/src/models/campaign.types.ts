@@ -66,6 +66,7 @@ export interface BrandProfile {
     };
   };
   completionRate: number;
+  maxSpotsPerCampaign?: number;
 }
 
 export interface ProvenanceEntry {

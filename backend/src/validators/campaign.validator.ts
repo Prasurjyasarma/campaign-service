@@ -119,12 +119,13 @@ export function validateDraft(
     });
   }
 
-  // 9. Maximum 6 spots per campaign
-  if (draft.spots > 6) {
+  // 9. Maximum spots per campaign
+  const maxSpots = profile.maxSpotsPerCampaign ?? 6;
+  if (draft.spots > maxSpots) {
     errors.push({
       code: 'MAX_SPOTS_EXCEEDED',
       field: 'spots',
-      message: `Campaign spots (${draft.spots}) cannot exceed the maximum of 6 spots.`,
+      message: `Campaign spots (${draft.spots}) cannot exceed the maximum of ${maxSpots} spots.`,
       severity: 'error',
     });
   }

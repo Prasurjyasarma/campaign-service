@@ -63,6 +63,7 @@ const brandProfileSchema = z
       })
       .strict(),
     completionRate: z.number().min(0).max(1),
+    maxSpotsPerCampaign: z.number().int().positive().optional(),
   })
   .strict();
 

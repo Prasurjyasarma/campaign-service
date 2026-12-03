@@ -115,6 +115,7 @@ async function pollBuild(buildId) {
 }
 
 async function loadDrafts(buildId) {
+  window.currentBuildId = buildId;
   const res = await fetch(`/api/builds/${buildId}/drafts`);
   const data = await res.json();
   renderDrafts(data.drafts, data.combinedSummary);
@@ -439,6 +440,7 @@ async function renderDrafts(drafts, combinedSummary) {
                 </div>`
               : ''
           }
+          ${draft.status !== 'launched' ? `<button type="button" onclick="editDraftById('${draft.id}')" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Edit Draft</button>` : ''}
           <button type="button" onclick="previewDraft('${draft.id}', false)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Preview &amp; Recalculate</button>
           <button type="button" id="approve-btn-${draft.id}" onclick="previewDraft('${draft.id}', true)" ${draft.closureConflict?.hasConflict ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition ${draft.closureConflict?.hasConflict ? 'opacity-50 cursor-not-allowed' : ''}">Approve Draft</button>
           <button type="button" id="launch-btn-${draft.id}" onclick="launchDraft('${draft.id}', ${draft.spots})" ${draft.status !== 'approved' ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition ${draft.status !== 'approved' ? 'opacity-50 cursor-not-allowed' : ''}">Launch Campaign</button>
@@ -675,6 +677,7 @@ function renderBrandProfilePanel(profile, monthKey) {
   setText('profileCompletionRateValue', `${Math.round(profile.completionRate * 100)}%`);
   setText('profileAdVideosGoalValue', `${profile.monthlyGoals.adVideos} Videos`);
   setText('profileStoreVisitsGoalValue', `${profile.monthlyGoals.storeVisits} Visits`);
+  setText('profileMaxSpotsValue', `${profile.maxSpotsPerCampaign ?? 6} Spots`);
 
   const closedEntries = (profile.locations || []).flatMap((loc) =>
     (loc.closedPeriods || []).map((cp) => {
@@ -704,6 +707,14 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
   if (closeEditDraftBtn && editDraftModal) {
     closeEditDraftBtn.addEventListener('click', () => editDraftModal.close());
   }
+
+  window.editDraftById = async function (draftId) {
+    const res = await fetch(`/api/drafts/${draftId}`);
+    const data = await res.json();
+    if (res.ok && data.draft) {
+      window.openEditDraftModal(data.draft);
+    }
+  };
 
   window.openEditDraftModal = function (draft) {
     if (!editDraftModal || !draft) return;
@@ -736,10 +747,8 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
         return;
       }
       editDraftModal.close();
-      if (typeof currentBuildId !== 'undefined' && currentBuildId) {
-        const draftsRes = await fetch(`/api/builds/${currentBuildId}/drafts`);
-        const data = await draftsRes.json();
-        await renderDrafts(data.drafts, data.combinedSummary);
+      if (window.currentBuildId) {
+        await loadDrafts(window.currentBuildId);
       }
     });
   }
@@ -752,6 +761,7 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
       document.getElementById('edit-profile-commitments').value = profile.existingCommitments?.['2026-12'] ?? 0;
       document.getElementById('edit-profile-instore-pay').value = profile.defaults.in_store.payPerCreator;
       document.getElementById('edit-profile-ship-pay').value = profile.defaults.ship_to_home.payPerCreator;
+      document.getElementById('edit-profile-max-spots').value = profile.maxSpotsPerCampaign ?? 6;
       editProfileModal.showModal();
     });
   }
@@ -768,6 +778,7 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
       const updated = {
         ...profile,
         monthlyCashBudget: Number(document.getElementById('edit-profile-budget').value),
+        maxSpotsPerCampaign: Number(document.getElementById('edit-profile-max-spots').value),
         existingCommitments: {
           ...profile.existingCommitments,
           '2026-12': Number(document.getElementById('edit-profile-commitments').value),
@@ -801,8 +812,8 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
 
   if (rebuildBtn) {
     rebuildBtn.addEventListener('click', async () => {
-      if (typeof currentBuildId === 'undefined' || !currentBuildId) return;
-      const res = await fetch(`/api/builds/${currentBuildId}/rebuild`, { method: 'POST' });
+      if (!window.currentBuildId) return;
+      const res = await fetch(`/api/builds/${window.currentBuildId}/rebuild`, { method: 'POST' });
       const report = await res.json();
       if (!res.ok) {
         alert(report.message || 'Rebuild failed');
@@ -822,9 +833,7 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
         `;
         rebuildReportPanel.classList.remove('hidden');
       }
-      const draftsRes = await fetch(`/api/builds/${currentBuildId}/drafts`);
-      const data = await draftsRes.json();
-      await renderDrafts(data.drafts, data.combinedSummary);
+      await loadDrafts(window.currentBuildId);
     });
   }
 })();

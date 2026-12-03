@@ -63,6 +63,7 @@ export const DEFAULT_NORTHSIDE_PROFILE: BrandProfile = {
     },
   },
   completionRate: 0.5,
+  maxSpotsPerCampaign: 6,
 };
 
 interface BrandProfileRow {
