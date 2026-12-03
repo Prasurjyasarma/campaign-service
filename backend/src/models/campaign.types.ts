@@ -22,8 +22,8 @@ export const systemClock: Clock = {
 export interface BrandLocation {
   id: string;
   name: string;
-  address: string;
-  openingHours: Record<string, string>;
+  address?: string;
+  openingHours: Record<string, string | string[]>;
 }
 
 export interface BrandProduct {

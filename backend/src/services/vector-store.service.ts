@@ -160,7 +160,10 @@ export function buildBrandKnowledgeChunks(profile: BrandProfile): KnowledgeChunk
 
   for (const loc of profile.locations) {
     const hours = Object.entries(loc.openingHours)
-      .map(([day, span]) => `${day}: ${span}`)
+      .map(([day, span]) => {
+        const formatted = Array.isArray(span) ? (span.length > 0 ? span.join(', ') : 'closed') : span;
+        return `${day}: ${formatted}`;
+      })
       .join(', ');
     chunks.push({
       id: `${brandId}::location::${slugify(loc.id || loc.name)}`,

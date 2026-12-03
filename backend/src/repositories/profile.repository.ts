@@ -8,13 +8,23 @@ export const DEFAULT_NORTHSIDE_PROFILE: BrandProfile = {
   enabledCampaignTypes: ['in_store', 'ship_to_home'],
   locations: [
     {
-      id: 'loc-wicker-park',
+      id: 'loc_wicker',
       name: 'Wicker Park',
       address: '1420 N Milwaukee Ave, Chicago, IL 60622',
       openingHours: {
-        'mon-thu': '11:00-21:00',
-        'fri-sun': '11:00-22:00',
+        mon: ['11:00-21:00'],
+        tue: ['11:00-21:00'],
+        wed: ['11:00-21:00'],
+        thu: ['11:00-21:00'],
+        fri: ['11:00-23:00'],
+        sat: ['11:00-23:00'],
+        sun: [],
       },
+    },
+    {
+      id: 'loc_logan',
+      name: 'Logan Square',
+      openingHours: {},
     },
   ],
   products: [
@@ -26,6 +36,7 @@ export const DEFAULT_NORTHSIDE_PROFILE: BrandProfile = {
   ],
   monthlyCashBudget: 2000,
   existingCommitments: {
+    '2026-11': 900,
     '2026-12': 1300,
   },
   monthlyGoals: {
