@@ -91,6 +91,8 @@ export interface ExtractedCampaignMechanism {
 export interface ExtractionResult {
   brandName: string;
   campaignMonth?: string; // e.g. "2026-12"
+  campaignStartDate?: string; // e.g. "2026-12-01"
+  campaignEndDate?: string; // e.g. "2026-12-11"
   eventDate?: string; // e.g. "2026-12-12"
   briefBudget?: number;
   creativeGuidelines: string[];

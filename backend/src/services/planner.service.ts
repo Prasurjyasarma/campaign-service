@@ -28,7 +28,9 @@ export function planCampaignDrafts(
   const nowIso = clock.now().toISOString();
   const campaignMonth =
     extraction.campaignMonth ?? getCurrentMonthInTimezone(profile.timezone, clock);
-  const { startDate, endDate } = getMonthDateRange(campaignMonth);
+  const defaultRange = getMonthDateRange(campaignMonth);
+  const startDate = extraction.campaignStartDate ?? defaultRange.startDate;
+  const endDate = extraction.campaignEndDate ?? defaultRange.endDate;
 
   return extraction.mechanisms.map((mech) => {
     const provenance: ProvenanceEntry[] = [

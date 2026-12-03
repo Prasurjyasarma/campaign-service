@@ -132,7 +132,10 @@ export class SemanticExtractor implements BriefExtractor {
     }
 
     const briefBudget = this.extractBudget(brief, provenance);
-    const { eventDate, campaignMonth } = this.extractDates(brief, provenance);
+    const { eventDate, campaignMonth, campaignStartDate, campaignEndDate } = this.extractDates(
+      brief,
+      provenance,
+    );
     const creativeGuidelines = this.extractGuidelines(brief, retrievedChunks, provenance);
     const cta = this.extractCta(brief, retrievedChunks, provenance);
     const mechanisms = this.extractMechanisms(brief, profile ?? undefined, retrievedChunks);
@@ -140,6 +143,8 @@ export class SemanticExtractor implements BriefExtractor {
     return {
       brandName,
       campaignMonth,
+      campaignStartDate,
+      campaignEndDate,
       eventDate,
       briefBudget,
       creativeGuidelines,
@@ -165,7 +170,67 @@ export class SemanticExtractor implements BriefExtractor {
   private extractDates(
     brief: string,
     provenance: ProvenanceEntry[],
-  ): { eventDate?: string; campaignMonth?: string } {
+  ): {
+    eventDate?: string;
+    campaignMonth?: string;
+    campaignStartDate?: string;
+    campaignEndDate?: string;
+  } {
+    const monthMap: Record<string, string> = {
+      jan: '01', january: '01', feb: '02', february: '02', mar: '03', march: '03',
+      apr: '04', april: '04', may: '05', jun: '06', june: '06',
+      jul: '07', july: '07', aug: '08', august: '08', sep: '09', sept: '09', september: '09',
+      oct: '10', october: '10', nov: '11', november: '11', dec: '12', december: '12',
+    };
+
+    const defaultYear = String(new Date().getUTCFullYear());
+
+    let campaignStartDate: string | undefined;
+    let campaignEndDate: string | undefined;
+
+    // Pattern 1: "December 1 to December 11, 2026" or "Dec 1 - Dec 11, 2026"
+    const fullRangeMatch = brief.match(
+      /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:to|through|–|-)\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?/i,
+    );
+    // Pattern 2: "December 1 to 11, 2026" or "Dec 1-11, 2026"
+    const shortRangeMatch = !fullRangeMatch
+      ? brief.match(
+          /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:to|through|–|-)\s*(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?/i,
+        )
+      : null;
+    // Pattern 3: "2026-12-01 to 2026-12-11"
+    const isoRangeMatch =
+      !fullRangeMatch && !shortRangeMatch
+        ? brief.match(/\b(\d{4}-\d{2}-\d{2})\s*(?:to|through|–|-)\s*(\d{4}-\d{2}-\d{2})\b/i)
+        : null;
+
+    if (fullRangeMatch) {
+      const m1 = monthMap[fullRangeMatch[1].toLowerCase()];
+      const d1 = fullRangeMatch[2].padStart(2, '0');
+      const m2 = monthMap[fullRangeMatch[3].toLowerCase()];
+      const d2 = fullRangeMatch[4].padStart(2, '0');
+      const yr = fullRangeMatch[5] ?? defaultYear;
+      campaignStartDate = `${yr}-${m1}-${d1}`;
+      campaignEndDate = `${yr}-${m2}-${d2}`;
+    } else if (shortRangeMatch) {
+      const m = monthMap[shortRangeMatch[1].toLowerCase()];
+      const d1 = shortRangeMatch[2].padStart(2, '0');
+      const d2 = shortRangeMatch[3].padStart(2, '0');
+      const yr = shortRangeMatch[4] ?? defaultYear;
+      campaignStartDate = `${yr}-${m}-${d1}`;
+      campaignEndDate = `${yr}-${m}-${d2}`;
+    } else if (isoRangeMatch) {
+      campaignStartDate = isoRangeMatch[1];
+      campaignEndDate = isoRangeMatch[2];
+    }
+
+    if (campaignStartDate && campaignEndDate) {
+      provenance.push({
+        field: 'campaignDates',
+        source: 'brand_brief',
+        detail: `${campaignStartDate} to ${campaignEndDate}`,
+      });
+    }
     const isoMatch = brief.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
     if (isoMatch) {
       const eventDate = isoMatch[1];
@@ -174,7 +239,7 @@ export class SemanticExtractor implements BriefExtractor {
         source: 'brand_brief',
         detail: eventDate,
       });
-      return { eventDate, campaignMonth: eventDate.slice(0, 7) };
+      return { eventDate, campaignMonth: eventDate.slice(0, 7), campaignStartDate, campaignEndDate };
     }
 
     const now = new Date();
@@ -214,11 +279,20 @@ export class SemanticExtractor implements BriefExtractor {
         source: 'brand_brief',
         detail: monthDayMatch[0],
       });
-      return { eventDate, campaignMonth: explicitCampaignMonth ?? `${resolvedYear}-${month}` };
+      return {
+        eventDate,
+        campaignMonth: explicitCampaignMonth ?? `${resolvedYear}-${month}`,
+        campaignStartDate,
+        campaignEndDate,
+      };
     }
 
     if (explicitCampaignMonth) {
-      return { campaignMonth: explicitCampaignMonth };
+      return {
+        campaignMonth: explicitCampaignMonth ?? campaignStartDate?.slice(0, 7),
+        campaignStartDate,
+        campaignEndDate,
+      };
     }
 
     return {};
