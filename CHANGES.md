@@ -54,7 +54,7 @@
 | F7 | Reject invalid input | - A preview request with `spots: -5` was accepted and saved. | Done | Added `.nonnegative()` to `spots` in `previewSchema` (`draft.routes.ts`). |
 | F8 | Plan for the goals | - Drafts planned `0.5` for Store visits (required `3`) and `1.5` for Ad videos (required `12`).<br>- Revisit creator counts and explain how they were decided. | Done | Added 3-column spots table (Min Spots, Max Spots per budget, Req Spots to achieve goal) in the center of each draft card, moved action buttons to the right, and added a note explaining the default of 1 spot. |
 | F9 | Builds that never finish | - Decide and document what happens when extraction never returns or the server restarts while a build is processing.<br>- Handle these cases or explicitly explain why the limitation is accepted. | Pending | |
-| F10 | Keep documentation in sync with code | - Update the breaking-cases list.<br>- Mark each case as tested, handled, or accepted (with a reason).<br>- Rank cases by impact and add any new cases discovered during fixes.<br>- Remove committed `dist/`, the local database file, and `.DS_Store` files. | Pending | |
+| F10 | Keep documentation in sync with code | - Update the breaking-cases list.<br>- Mark each case as tested, handled, or accepted (with a reason).<br>- Rank cases by impact and add any new cases discovered during fixes.<br>- Remove committed `dist/`, the local database file, and `.DS_Store` files. | Done | Updated `.gitignore`, untracked `dist/`, `northside.db`, and `.DS_Store`, and added ranked Breaking Cases section below. |
 
 ## Part 2: Correction from the brand
 
@@ -75,6 +75,8 @@ Wicker Park is closed for renovation from December 8 to 14. No store visits can 
 
 ## Change Request
 
+**Implemented:** Added post-build draft editing (`PATCH /api/drafts/:id` with `'brand_edit'` provenance), configurable `maxSpotsPerCampaign` (default `6`) validation, brand profile replacement (`GET`/`PUT /api/profiles/:brandId`), synchronous build rebuilds (`POST /api/builds/:id/rebuild`) with change reports and blocker preservation, and corresponding frontend UI modals/controls.
+
 ### Part 3: Day 2 Change Request
 
 #### Requirements
@@ -90,3 +92,14 @@ Wicker Park is closed for renovation from December 8 to 14. No store visits can 
 - **Open Design Choices:**
   - Launched drafts are frozen and skipped during rebuilds.
   - Rebuilds run synchronously (`POST /api/builds/:id/rebuild`) using the cached `extractionResult` on the `BuildRecord`.
+
+## Breaking Cases (Ranked by Impact)
+
+| Rank | Case | Status | Details / Reason |
+|---|---|---|---|
+| 1 | **Brand-set values violating new rules on rebuild (e.g., `spots > maxSpotsPerCampaign`)** | **Tested** | `rebuildBuild` preserves `'brand_brief'` / `'brand_edit'` values without silent clamping and surfaces `MAX_SPOTS_EXCEEDED` as a blocker in `validationResults` and the rebuild report. |
+| 2 | **Editing or rebuilding already-launched drafts** | **Handled** | `editDraft` throws `409 Conflict`; `rebuildBuild` skips `launched` drafts (`skippedLaunchedDraftIds`) so live campaigns are never mutated. |
+| 3 | **In-store campaign overlapping location `closedPeriods`** | **Tested** | Fully closed campaigns are blocked during build; partial overlaps attach `closureConflict` (with `splitDraft` available) and are dynamically recomputed on `GET /api/campaigns`. |
+| 4 | **Monthly budget exceeded across concurrent/launched campaigns** | **Tested** | `validateDraft` flags `BUDGET_EXCEEDED` (`maxReserved > availableMonthlyBudget`); `LaunchService` checks total launched commitments before launch. |
+| 5 | **ChromaDB unavailable in local/CI environments** | **Handled** | `SemanticExtractor` and `indexBrandProfile` degrade gracefully to regex/dictionary extraction without failing builds. |
+| 6 | **Rebuild after `splitDraft` on a closed-period draft** | **Accepted** | `rebuildBuild` updates each split draft individually from its current fields and `BrandProfile` rather than re-splitting from the original `extractionResult`; acceptable since split windows are user-confirmed. |

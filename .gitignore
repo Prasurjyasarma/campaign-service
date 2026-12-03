@@ -2,4 +2,7 @@ node_modules/
 flow_chart.md
 Take-home project Day 1 brief.pdf
 dist/
+backend/dist/
+backend/data/*.db*
+.DS_Store
 .agents/
