@@ -206,6 +206,51 @@ export class LaunchService {
   }
 
   listCampaigns(): LaunchedCampaign[] {
-    return this.campaignRepo.findAll();
+    const campaigns = this.campaignRepo.findAll();
+    const profileCache = new Map<string, ReturnType<ProfileRepository['findById']>>();
+
+    return campaigns.map((campaign) => {
+      const snap = campaign.campaignSnapshot;
+      if (
+        snap.campaignType !== 'in_store' ||
+        !snap.locationId ||
+        !snap.campaignStartDate ||
+        !snap.campaignEndDate
+      ) {
+        return campaign;
+      }
+
+      if (!profileCache.has(campaign.brandId)) {
+        profileCache.set(campaign.brandId, this.profileRepo.findById(campaign.brandId));
+      }
+      const profile = profileCache.get(campaign.brandId);
+      const location = profile?.locations.find((loc) => loc.id === snap.locationId);
+      const closedPeriods = location?.closedPeriods ?? [];
+
+      const overlapping = closedPeriods.filter(
+        (cp) =>
+          snap.campaignStartDate! <= cp.endDate &&
+          snap.campaignEndDate! >= cp.startDate,
+      );
+
+      if (overlapping.length === 0) {
+        return {
+          ...campaign,
+          closureConflict: { hasConflict: false, periods: [] },
+        };
+      }
+
+      return {
+        ...campaign,
+        closureConflict: {
+          hasConflict: true,
+          periods: overlapping.map((cp) => ({
+            startDate: cp.startDate,
+            endDate: cp.endDate,
+            reason: cp.reason,
+          })),
+        },
+      };
+    });
   }
 }

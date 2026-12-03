@@ -198,12 +198,22 @@ export interface BuildRecord {
   updatedAt: string;
 }
 
+export interface ClosureConflict {
+  hasConflict: boolean;
+  periods: Array<{
+    startDate: string;
+    endDate: string;
+    reason?: string;
+  }>;
+}
+
 export interface LaunchedCampaign {
   id: string;
   draftId: string;
   brandId: string;
   campaignSnapshot: CampaignDraft;
   launchedAt: string;
+  closureConflict?: ClosureConflict;
 }
 
 export interface CombinedBuildSummary {

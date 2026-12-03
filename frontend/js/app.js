@@ -574,12 +574,26 @@ async function loadCampaignHistory() {
             ? `${snap.campaignStartDate} to ${snap.campaignEndDate}`
             : snap.campaignMonth || '';
         const hours = snap.openingHours ? formatOpeningHours(snap.openingHours) : null;
+        const conflict = c.closureConflict;
+        const conflictHtml =
+          conflict && conflict.hasConflict
+            ? `<div class="mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+                <span class="font-semibold">Closed Period Conflict:</span>
+                ${conflict.periods
+                  .map(
+                    (p) =>
+                      `${p.startDate} to ${p.endDate}${p.reason ? ` (${p.reason})` : ''}`,
+                  )
+                  .join(', ')}
+              </div>`
+            : '';
         return `
-      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1">
+      <div class="p-3.5 rounded-xl bg-slate-50 border ${conflict && conflict.hasConflict ? 'border-amber-300' : 'border-slate-200'} text-sm space-y-1">
         <div class="font-semibold text-slate-900">${snap.title}</div>
         <div class="text-xs text-slate-600">${snap.spots} spot(s) | Max Reserved: $${snap.budgetCalculation.maxReserved}</div>
         ${dateRange ? `<div class="text-xs text-slate-600">Dates: ${dateRange}</div>` : ''}
         ${hours ? `<div class="text-[11px] text-slate-500">Open Hours: ${hours}</div>` : ''}
+        ${conflictHtml}
         <div class="text-[11px] font-mono text-slate-400">${c.launchedAt}</div>
         <div class="text-[11px] font-mono text-slate-400 truncate">ID: ${c.id}</div>
       </div>`;
