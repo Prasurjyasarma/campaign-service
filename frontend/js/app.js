@@ -375,12 +375,15 @@ async function renderDrafts(drafts, combinedSummary) {
                   <div><strong>Closed Period Overlap (${draft.locationName || draft.locationId || 'Location'}):</strong> ${draft.closureConflict.periods
                     .map((p) => `${p.startDate} to ${p.endDate}${p.reason ? ` (${p.reason})` : ''}`)
                     .join(', ')}</div>
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="flex items-center gap-2 font-medium cursor-pointer">
+                  <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <label class="flex items-center gap-2 font-medium cursor-pointer bg-white/80 border border-amber-300 rounded-lg px-3 py-1.5 shadow-xs">
                       <input type="checkbox" id="ack-closure-${draft.id}" onchange="document.getElementById('approve-btn-${draft.id}').disabled = !this.checked; document.getElementById('approve-btn-${draft.id}').classList.toggle('opacity-50', !this.checked); document.getElementById('approve-btn-${draft.id}').classList.toggle('cursor-not-allowed', !this.checked);" class="rounded border-amber-300 text-amber-600 focus:ring-amber-500" />
-                      I acknowledge the closed period
+                      <span><strong>Option 1:</strong> I acknowledge the closed period</span>
                     </label>
-                    <button type="button" onclick="splitDraft('${draft.id}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition">Auto-Split Around Closed Period</button>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">— OR —</span>
+                    <div class="bg-white/80 border border-amber-300 rounded-lg px-3 py-1.5 shadow-xs">
+                      <button type="button" onclick="splitDraft('${draft.id}')" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition">Option 2: Auto-Split Around Closed Period</button>
+                    </div>
                   </div>
                 </div>`
               : ''

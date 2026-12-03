@@ -18,6 +18,7 @@ export class BuildWorker {
     private readonly profileRepo: ProfileRepository,
     private readonly extractor: BriefExtractor,
     private readonly clock: Clock = systemClock,
+    private readonly extractionTimeoutMs: number = Number(process.env.EXTRACTION_TIMEOUT_MS ?? 30000),
   ) {}
 
   schedule(buildId: string, options?: ExtractionOptions): void {
@@ -46,9 +47,21 @@ export class BuildWorker {
         throw new Error(`Unknown brand profile: ${build.brandId}`);
       }
 
-      const extraction = await this.extractor.extract(build.brief, {
-        ...options,
-        brandId: build.brandId,
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      const extraction = await Promise.race([
+        this.extractor.extract(build.brief, {
+          ...options,
+          brandId: build.brandId,
+        }),
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(() => {
+            reject(new Error(`Extraction timed out after ${this.extractionTimeoutMs}ms`));
+          }, this.extractionTimeoutMs);
+        }),
+      ]).finally(() => {
+        if (timeoutHandle !== undefined) {
+          clearTimeout(timeoutHandle);
+        }
       });
       const drafts = planCampaignDrafts(build.id, extraction, profile, this.clock);
       const blockedReasons: string[] = [];

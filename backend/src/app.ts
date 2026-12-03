@@ -39,6 +39,7 @@ export function createApp(deps: AppDependencies = {}) {
   const clock = deps.clock ?? systemClock;
   const db = createDatabase(deps.dbPath ?? process.env.DB_PATH ?? './data/northside.db');
   const buildRepo = new BuildRepository(db);
+  buildRepo.failStuckBuilds(clock.now().toISOString(), 'Build interrupted by server restart');
   const draftRepo = new DraftRepository(db);
   const campaignRepo = new CampaignRepository(db);
   const profileRepo = new ProfileRepository(db, deps.profiles);

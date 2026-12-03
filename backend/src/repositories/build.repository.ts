@@ -59,6 +59,14 @@ export class BuildRepository {
     stmt.run(status, error, updatedAt, id);
   }
 
+  failStuckBuilds(updatedAt: string, errorMessage: string): number {
+    const stmt = this.db.prepare(`
+      UPDATE builds SET status = 'failed', error = ?, updated_at = ? WHERE status IN ('processing', 'queued')
+    `);
+    const result = stmt.run(errorMessage, updatedAt);
+    return Number(result.changes ?? 0);
+  }
+
   private mapRow(row: BuildRow): BuildRecord {
     return {
       id: row.id,
