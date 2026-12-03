@@ -51,11 +51,73 @@ export class BuildWorker {
         brandId: build.brandId,
       });
       const drafts = planCampaignDrafts(build.id, extraction, profile, this.clock);
+      const blockedReasons: string[] = [];
+      const allowedDrafts: typeof drafts = [];
+
+      for (const draft of drafts) {
+        if (
+          draft.campaignType !== 'in_store' ||
+          !draft.locationId ||
+          !draft.campaignStartDate ||
+          !draft.campaignEndDate
+        ) {
+          allowedDrafts.push(draft);
+          continue;
+        }
+        const location = profile.locations.find((loc) => loc.id === draft.locationId);
+        const overlapping = (location?.closedPeriods ?? []).filter(
+          (cp) =>
+            draft.campaignStartDate! <= cp.endDate &&
+            draft.campaignEndDate! >= cp.startDate,
+        );
+        if (overlapping.length === 0) {
+          allowedDrafts.push(draft);
+          continue;
+        }
+
+        const isFullyClosed = overlapping.some(
+          (cp) =>
+            draft.campaignStartDate! >= cp.startDate &&
+            draft.campaignEndDate! <= cp.endDate,
+        );
+        const periodsText = overlapping
+          .map((cp) => `${cp.startDate} to ${cp.endDate}${cp.reason ? ` (${cp.reason})` : ''}`)
+          .join(', ');
+
+        if (isFullyClosed) {
+          blockedReasons.push(
+            `In-Store campaign at ${draft.locationName ?? draft.locationId} (${draft.campaignStartDate} to ${draft.campaignEndDate}) blocked due to closed period: ${periodsText}.`,
+          );
+          continue;
+        }
+
+        allowedDrafts.push({
+          ...draft,
+          closureConflict: {
+            hasConflict: true,
+            periods: overlapping.map((cp) => ({
+              startDate: cp.startDate,
+              endDate: cp.endDate,
+              reason: cp.reason,
+            })),
+          },
+        });
+      }
+
+      if (allowedDrafts.length === 0 && blockedReasons.length > 0) {
+        throw new Error(`Build unsuccessful: ${blockedReasons.join(' ')}`);
+      }
+
       const nowIso = this.clock.now().toISOString();
 
       withTransaction(this.db, () => {
-        this.draftRepo.saveMany(drafts);
-        this.buildRepo.updateStatus(build.id, 'completed', nowIso, null);
+        this.draftRepo.saveMany(allowedDrafts);
+        this.buildRepo.updateStatus(
+          build.id,
+          'completed',
+          nowIso,
+          blockedReasons.length > 0 ? blockedReasons.join(' ') : null,
+        );
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown build error';

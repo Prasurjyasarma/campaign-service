@@ -14,6 +14,10 @@ interface DraftRow {
 export class DraftRepository {
   constructor(private readonly db: DatabaseSync) {}
 
+  deleteById(id: string): void {
+    this.db.prepare('DELETE FROM drafts WHERE id = ?').run(id);
+  }
+
   saveMany(drafts: CampaignDraft[]): void {
     const stmt = this.db.prepare(`
       INSERT INTO drafts (id, build_id, brand_id, data_json, status, created_at, updated_at)

@@ -162,6 +162,7 @@ export interface CampaignDraft {
   locationId: string | null;
   locationName: string | null;
   openingHours?: Record<string, string | string[]> | null;
+  closureConflict?: ClosureConflict;
   productId: string | null;
   productName: string | null;
   productValue: number | null;

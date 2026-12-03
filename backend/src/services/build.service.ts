@@ -88,4 +88,58 @@ export class BuildService {
     }
     return draft;
   }
+
+  splitDraft(draftId: string): CampaignDraft[] {
+    const draft = this.getDraft(draftId);
+    const periods = [...(draft.closureConflict?.periods ?? [])].sort((a, b) =>
+      a.startDate.localeCompare(b.startDate),
+    );
+    if (!draft.campaignStartDate || !draft.campaignEndDate || periods.length === 0) {
+      return [draft];
+    }
+
+    const addDays = (isoDate: string, days: number): string => {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + days));
+      return dt.toISOString().slice(0, 10);
+    };
+
+    const windows: Array<{ startDate: string; endDate: string }> = [];
+    let cursor = draft.campaignStartDate;
+
+    for (const cp of periods) {
+      if (cp.endDate < cursor) continue;
+      if (cp.startDate > draft.campaignEndDate) break;
+      if (cursor < cp.startDate) {
+        windows.push({ startDate: cursor, endDate: addDays(cp.startDate, -1) });
+      }
+      const nextDay = addDays(cp.endDate, 1);
+      if (nextDay > cursor) {
+        cursor = nextDay;
+      }
+    }
+    if (cursor <= draft.campaignEndDate) {
+      windows.push({ startDate: cursor, endDate: draft.campaignEndDate });
+    }
+
+    if (windows.length === 0) {
+      return [draft];
+    }
+
+    const nowIso = this.clock.now().toISOString();
+    const splitDrafts: CampaignDraft[] = windows.map((w) => ({
+      ...draft,
+      id: uuidv4(),
+      title: `${draft.title} (${w.startDate} to ${w.endDate})`,
+      campaignStartDate: w.startDate,
+      campaignEndDate: w.endDate,
+      closureConflict: undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }));
+
+    this.draftRepo.saveMany(splitDrafts);
+    this.draftRepo.deleteById(draft.id);
+    return splitDrafts;
+  }
 }

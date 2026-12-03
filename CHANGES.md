@@ -59,3 +59,16 @@
 ## Part 2: Correction from the brand
 
 Wicker Park is closed for renovation from December 8 to 14. No store visits can happen on those days.
+
+### How we handled it
+
+- **Case 1 — Existing launched campaigns:**
+  Instead of adding a static flag in the database, we check each launched `in_store` campaign's dates against the location's closed periods live when loading campaigns (`GET /api/campaigns`). If there is an overlap, the campaign card is highlighted with a **Closed Period Conflict** warning. This stays automatically up to date whenever closed periods are added or changed.
+
+- **Case 2 — New brief completely inside the closed period (e.g., Dec 8–14):**
+  During build planning, if an `in_store` campaign falls completely inside a location's closed period, we block only that `in_store` draft and let any other campaigns in the brief (such as ship-to-home / `product_seeding`) proceed normally, with a note explaining why the `in_store` campaign could not be created. If the brief only had that `in_store` campaign, the build fails with the closure conflict message.
+
+- **Case 3 — New brief partially overlapping the closed period (e.g., Dec 1–31):**
+  When an `in_store` campaign spans both open and closed days, we allow the draft to be created, show a **Closed Period Overlap** warning with the location and closed dates, and give the user two choices:
+  1. **Acknowledge & proceed:** Check **"I acknowledge the closed period"** to enable **Approve Draft** and schedule visits outside the closed dates.
+  2. **Auto-split:** Click **Auto-Split Around Closed Period** (`POST /api/drafts/:id/split`) to automatically split the campaign into separate open-window drafts (e.g., Dec 1–7 and Dec 15–31) and remove the overlapping draft.

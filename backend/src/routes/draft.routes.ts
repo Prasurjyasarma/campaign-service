@@ -33,6 +33,15 @@ export function createDraftRoutes(
     }
   });
 
+  router.post('/:id/split', (req, res, next) => {
+    try {
+      const drafts = buildService.splitDraft(req.params.id);
+      res.json({ drafts });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post('/:id/preview', (req, res, next) => {
     try {
       const parsed = previewSchema.parse(req.body ?? {});

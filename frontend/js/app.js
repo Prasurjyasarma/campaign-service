@@ -92,7 +92,14 @@ async function pollBuild(buildId) {
     const build = data.build;
 
     if (build.status === 'completed') {
-      setBuildStatus(`Build ${build.id} completed.`, 'success');
+      if (build.error) {
+        setBuildStatus(
+          `Build ${build.id} completed. Note: Since it is in conflict with the closure time, cannot create In-Store campaign. (${build.error})`,
+          'info',
+        );
+      } else {
+        setBuildStatus(`Build ${build.id} completed.`, 'success');
+      }
       await loadDrafts(build.id);
       return;
     }
@@ -222,7 +229,7 @@ async function renderDrafts(drafts, combinedSummary) {
     : dbLocations;
   const locationsHtml = locationsToRender.map(renderLocationCard).join('');
 
-  if (combinedSummary) {
+  if (combinedSummary && drafts.length >= 2) {
     const summaryCard = document.createElement('div');
     summaryCard.className = 'bg-white rounded-2xl border border-indigo-200 shadow-sm p-6';
     const isHardExceeded = combinedSummary.totalMaxReserved > combinedSummary.availableMonthlyBudget;
@@ -416,8 +423,24 @@ async function renderDrafts(drafts, combinedSummary) {
           <p class="text-[11px] text-slate-500 mt-1 text-center">Defaults to 1 in case number of spots not mentioned.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 ml-auto">
+          ${
+            draft.closureConflict?.hasConflict
+              ? `<div class="w-full p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs space-y-1.5 mb-1">
+                  <div><strong>Closed Period Overlap (${draft.locationName || draft.locationId || 'Location'}):</strong> ${draft.closureConflict.periods
+                    .map((p) => `${p.startDate} to ${p.endDate}${p.reason ? ` (${p.reason})` : ''}`)
+                    .join(', ')}</div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="flex items-center gap-2 font-medium cursor-pointer">
+                      <input type="checkbox" id="ack-closure-${draft.id}" onchange="document.getElementById('approve-btn-${draft.id}').disabled = !this.checked; document.getElementById('approve-btn-${draft.id}').classList.toggle('opacity-50', !this.checked); document.getElementById('approve-btn-${draft.id}').classList.toggle('cursor-not-allowed', !this.checked);" class="rounded border-amber-300 text-amber-600 focus:ring-amber-500" />
+                      I acknowledge the closed period
+                    </label>
+                    <button type="button" onclick="splitDraft('${draft.id}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition">Auto-Split Around Closed Period</button>
+                  </div>
+                </div>`
+              : ''
+          }
           <button type="button" onclick="previewDraft('${draft.id}', false)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Preview &amp; Recalculate</button>
-          <button type="button" id="approve-btn-${draft.id}" onclick="previewDraft('${draft.id}', true)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Approve Draft</button>
+          <button type="button" id="approve-btn-${draft.id}" onclick="previewDraft('${draft.id}', true)" ${draft.closureConflict?.hasConflict ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition ${draft.closureConflict?.hasConflict ? 'opacity-50 cursor-not-allowed' : ''}">Approve Draft</button>
           <button type="button" id="launch-btn-${draft.id}" onclick="launchDraft('${draft.id}', ${draft.spots})" ${draft.status !== 'approved' ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition ${draft.status !== 'approved' ? 'opacity-50 cursor-not-allowed' : ''}">Launch Campaign</button>
         </div>
       </div>
@@ -428,16 +451,31 @@ async function renderDrafts(drafts, combinedSummary) {
 }
 
 function renderValidation(validation) {
-  if (validation.valid && validation.warnings.length === 0) {
+  const filteredWarnings = validation.warnings.filter(
+    (w) => !w.message.startsWith('Brief states ~'),
+  );
+  if (validation.valid && filteredWarnings.length === 0) {
     return '<div class="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">Validation passed.</div>';
   }
   const errors = validation.errors.map((e) => `<li>[Error] ${e.message}</li>`).join('');
-  const warnings = validation.warnings.map((w) => `<li>[Warning] ${w.message}</li>`).join('');
+  const warnings = filteredWarnings.map((w) => `<li>[Warning] ${w.message}</li>`).join('');
   const cls = validation.valid
     ? 'bg-amber-50 border-amber-200 text-amber-900'
     : 'bg-rose-50 border-rose-200 text-rose-900';
   return `<div class="mt-3 p-3 rounded-xl border text-sm ${cls}"><ul class="list-disc pl-5 space-y-1">${errors}${warnings}</ul></div>`;
 }
+
+window.splitDraft = async (draftId) => {
+  const res = await fetch(`/api/drafts/${draftId}/split`, { method: 'POST' });
+  const data = await res.json();
+  if (!res.ok) {
+    setBuildStatus(`Split failed: ${data.message || 'Unknown error'}`, 'error');
+    return;
+  }
+  if (data.drafts && data.drafts.length > 0) {
+    await loadDrafts(data.drafts[0].buildId);
+  }
+};
 
 window.previewDraft = async (draftId, approve) => {
   const spotsInput = document.getElementById(`spots-${draftId}`);
