@@ -156,6 +156,7 @@ function renderDrafts(drafts, combinedSummary) {
     const conflictHtml = combinedSummary.hasConflict
       ? `<div class="mt-4 p-3.5 rounded-xl border text-sm ${conflictStyle}"><strong>Combined Budget Conflict:</strong> ${combinedSummary.conflictReason}</div>`
       : '';
+    const allApproved = drafts.every((d) => d.status === 'approved');
     summaryCard.innerHTML = `
       <div class="flex items-center justify-between gap-2 mb-4">
         <h3 class="text-base font-bold text-slate-900">Combined Campaign Summary (Both)</h3>
@@ -179,7 +180,8 @@ function renderDrafts(drafts, combinedSummary) {
         </label>
         <button type="button" id="apply-combined-btn" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Apply &amp; Recalculate</button>
         <button type="button" id="apply-split-btn" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Equal Split ($${combinedSummary.availableMonthlyBudget} max)</button>
-        <button type="button" id="launch-both-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">Launch Both Campaigns</button>
+        <button type="button" id="approve-both-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Approve Both Drafts</button>
+        <button type="button" id="launch-both-btn" ${!allApproved ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition ${!allApproved ? 'opacity-50 cursor-not-allowed' : ''}">Launch Both Campaigns</button>
       </div>
     `;
     draftsContainer.appendChild(summaryCard);
@@ -196,6 +198,12 @@ function renderDrafts(drafts, combinedSummary) {
           drafts.reduce((sum, d) => sum + d.payPerCreator, 0),
       );
       void applyCombinedSpots(drafts, [maxEqualPerCampaign, maxEqualPerCampaign]);
+    });
+
+    document.getElementById('approve-both-btn').addEventListener('click', () => {
+      const inStoreSpots = Number(document.getElementById('combined-instore-spots').value);
+      const shipSpots = Number(document.getElementById('combined-ship-spots').value);
+      void applyCombinedSpots(drafts, [inStoreSpots, shipSpots], true);
     });
 
     document.getElementById('launch-both-btn').addEventListener('click', () => {
@@ -307,7 +315,7 @@ function renderDrafts(drafts, combinedSummary) {
         <div class="flex flex-wrap items-center gap-2 ml-auto">
           <button type="button" onclick="previewDraft('${draft.id}', false)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Preview &amp; Recalculate</button>
           <button type="button" id="approve-btn-${draft.id}" onclick="previewDraft('${draft.id}', true)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Approve Draft</button>
-          <button type="button" id="launch-btn-${draft.id}" onclick="launchDraft('${draft.id}', ${draft.spots})" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Launch Campaign</button>
+          <button type="button" id="launch-btn-${draft.id}" onclick="launchDraft('${draft.id}', ${draft.spots})" ${draft.status !== 'approved' ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition ${draft.status !== 'approved' ? 'opacity-50 cursor-not-allowed' : ''}">Launch Campaign</button>
         </div>
       </div>
     `;
@@ -346,7 +354,7 @@ window.previewDraft = async (draftId, approve) => {
   await loadDrafts(data.draft.buildId);
 };
 
-async function applyCombinedSpots(drafts, spotValues) {
+async function applyCombinedSpots(drafts, spotValues, approve = false) {
   for (let i = 0; i < drafts.length; i++) {
     const spots = spotValues[i];
     if (!Number.isInteger(spots) || spots < 0) {
@@ -354,11 +362,16 @@ async function applyCombinedSpots(drafts, spotValues) {
       return;
     }
 
-    await fetch(`/api/drafts/${drafts[i].id}/preview`, {
+    const res = await fetch(`/api/drafts/${drafts[i].id}/preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spots, confirmAssumptions: true, approve: false }),
+      body: JSON.stringify({ spots, confirmAssumptions: true, approve }),
     });
+    if (!res.ok) {
+      const data = await res.json();
+      alert(data.message || 'Preview failed');
+      return;
+    }
   }
 
   await loadDrafts(drafts[0].buildId);

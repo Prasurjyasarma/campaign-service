@@ -124,7 +124,7 @@ describe('Campaign Service API Integration Tests', () => {
     expect(invalidPreview.body.validation.valid).toBe(false);
 
     const invalidLaunch = await request(app).post(`/api/drafts/${draftId}/launch`).send({});
-    expect(invalidLaunch.status).toBe(422);
+    expect(invalidLaunch.status).toBe(409);
 
     // Budget conflict: 20 spots * $60 = $1,200 > $700 available
     const conflictPreview = await request(app)

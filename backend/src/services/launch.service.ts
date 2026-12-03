@@ -100,6 +100,8 @@ export class LaunchService {
 
     if (input.approve && updated.validationResults.valid && updated.status === 'draft') {
       updated.status = 'approved';
+    } else if (!input.approve && updated.status === 'approved') {
+      updated.status = 'draft';
     }
 
     updated.updatedAt = this.clock.now().toISOString();
@@ -123,6 +125,10 @@ export class LaunchService {
       throw new NotFoundError(`Draft "${draftId}" not found.`);
     }
 
+    if (draft.status !== 'approved') {
+      throw new ConflictError(`Draft "${draftId}" must be approved before launching.`);
+    }
+
     const profile = this.profileRepo.findById(draft.brandId);
     if (!profile) {
       throw new NotFoundError(`Brand "${draft.brandId}" not found.`);
@@ -144,6 +150,10 @@ export class LaunchService {
     const validation = validateDraft(draft, profile);
     if (!validation.valid) {
       throw new ValidationError('Draft failed validation at launch.', validation.errors);
+    }
+
+    if (draft.status !== 'approved') {
+      throw new ConflictError(`Draft "${draftId}" must be approved before launching.`);
     }
 
     // Enforce monthly budget across all launched campaigns for this brand & month
