@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 const previewSchema = z
     .object({
-    spots: z.number().int().max(1000).optional(),
+    spots: z.number().int().nonnegative().max(1000).optional(),
     confirmAssumptions: z.boolean().optional(),
     approve: z.boolean().optional(),
 })

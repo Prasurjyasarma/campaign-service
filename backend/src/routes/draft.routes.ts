@@ -5,7 +5,7 @@ import type { LaunchService } from '../services/launch.service.js';
 
 const previewSchema = z
   .object({
-    spots: z.number().int().max(1000).optional(),
+    spots: z.number().int().nonnegative().max(1000).optional(),
     confirmAssumptions: z.boolean().optional(),
     approve: z.boolean().optional(),
   })
