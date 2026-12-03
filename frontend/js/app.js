@@ -233,6 +233,12 @@ function renderDrafts(drafts, combinedSummary) {
           ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
           : 'bg-slate-100 text-slate-700 border-slate-200';
 
+    const maxSpotsByBudget = draft.payPerCreator > 0 ? Math.floor(budget.availableMonthlyBudget / draft.payPerCreator) : 0;
+    const reqSpots =
+      draft.campaignType === 'in-store'
+        ? Math.ceil(combinedSummary.totalGoals.monthlyTargets.storeVisits / 0.5)
+        : Math.ceil(combinedSummary.totalGoals.monthlyTargets.adVideos / (0.5 * 3));
+
     card.innerHTML = `
       <div class="flex items-center justify-between gap-2 mb-4">
         <h3 class="text-base font-bold text-slate-900">${draft.title}</h3>
@@ -272,15 +278,37 @@ function renderDrafts(drafts, combinedSummary) {
         </div>
       </details>
 
-      <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
-        <label class="text-xs font-semibold text-slate-600 flex items-center gap-2">
+      <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-start justify-between gap-4">
+        <label class="text-xs font-semibold text-slate-600 flex items-center gap-2 pt-1">
           Spots:
           <input type="number" min="0" value="${draft.spots}" id="spots-${draft.id}" oninput="handleSpotsInput('${draft.id}', ${draft.spots})" class="w-20 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900" />
         </label>
-        <span class="text-xs text-slate-500">Min: 1 · Max (by budget): ${draft.payPerCreator > 0 ? Math.floor(budget.availableMonthlyBudget / draft.payPerCreator) : 0}</span>
-        <button type="button" onclick="previewDraft('${draft.id}', false)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Preview &amp; Recalculate</button>
-        <button type="button" id="approve-btn-${draft.id}" onclick="previewDraft('${draft.id}', true)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Approve Draft</button>
-        <button type="button" id="launch-btn-${draft.id}" onclick="launchDraft('${draft.id}', ${draft.spots})" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Launch Campaign</button>
+        <div class="flex-1 min-w-[240px] max-w-md mx-auto">
+          <div class="border border-slate-300 rounded-lg overflow-hidden">
+            <table class="w-full text-xs text-center border-collapse">
+              <thead class="bg-slate-50 text-slate-600 font-semibold">
+                <tr>
+                  <th class="px-2.5 py-1.5 border-b border-r border-slate-300">Min Spots</th>
+                  <th class="px-2.5 py-1.5 border-b border-r border-slate-300">Max Spots (per budget)</th>
+                  <th class="px-2.5 py-1.5 border-b border-slate-300">Req Spots (achieve goal)</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white text-slate-900 font-semibold">
+                <tr>
+                  <td class="px-2.5 py-1.5 border-r border-slate-300">1</td>
+                  <td class="px-2.5 py-1.5 border-r border-slate-300">${maxSpotsByBudget}</td>
+                  <td class="px-2.5 py-1.5">${reqSpots}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1 text-center">Defaults to 1 in case number of spots not mentioned.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 ml-auto">
+          <button type="button" onclick="previewDraft('${draft.id}', false)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition">Preview &amp; Recalculate</button>
+          <button type="button" id="approve-btn-${draft.id}" onclick="previewDraft('${draft.id}', true)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">Approve Draft</button>
+          <button type="button" id="launch-btn-${draft.id}" onclick="launchDraft('${draft.id}', ${draft.spots})" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">Launch Campaign</button>
+        </div>
       </div>
     `;
 

@@ -72,7 +72,7 @@ export function planCampaignDrafts(
 
     // Spots: never replace explicit count; if null/undefined, use provisional 1 spot assumption
     let spots: number;
-    if (typeof mech.spots === 'number' && mech.spots > 0) {
+    if (typeof mech.spots === 'number' && mech.spots >= 0) {
       spots = mech.spots;
     } else {
       spots = 1;
