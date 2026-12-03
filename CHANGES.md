@@ -39,3 +39,19 @@
   - Added `SemanticExtractor` (`backend/src/extractors/semantic.extractor.ts`) combining ChromaDB semantic context retrieval (with graceful fallback) and deterministic TypeScript regex/dictionary extraction, preserving `normal`/`slow`/`fail` modes and provenance tracking.
   - Wired `SemanticExtractor` as the default in `backend/src/app.ts` (`EXTRACTOR_TYPE=fixture` still selects `FixtureExtractor`) and passed `brandId` from `BuildWorker` (`backend/src/workers/build.worker.ts`).
   - Added 9 unit tests in `backend/tests/unit/semantic-extractor.test.ts` (all 5 test files / 26 tests passing).
+
+
+## Part 1 — Feedback and fixes
+
+| ID | Issue | Details | Status | Notes |
+|---|---|---|---|---|
+| F1 | Use the supplied fixtures exactly | - `extraction.json` differs from the supplied fixture.<br>- Brand profile differs from the supplied profile.<br>- Logan Square is missing.<br>- Sunday hours incorrectly show as open.<br>- November's commitment is missing.<br>- The service must read the supplied files unchanged.<br>- Code must interpret the extracted data; don't modify the fixtures to fit the implementation. | Pending | |
+| F2 | Nothing the brand stated may be lost or replaced | - Both drafts had an empty closing line; the exact CTA was lost: `"Come taste it with us on December 12th!"` (**Done**).<br>- The ad-video draft incorrectly listed its deliverable as an `"Instagram Reel"` (**Done**).<br>- `"Pay each creator $15,000"` was replaced with `$60` (**Review**).<br>- `"In January"` was incorrectly interpreted as December (**Done**).<br>- `"2 UGC creators"` became `4` (**Done**).<br>- A brief requesting two campaigns produced only one (**Done**). | In Progress | For `"Pay each creator $15,000"`: confirm whether the brief's pay rate should override the brand profile default. |
+| F3 | A brief that asks for nothing should not create a campaign | - Test brief: `"Hello there, we love noodles 123."`<br>- Application generated an in-store draft without a location.<br>- Irrelevant or insufficient briefs should not generate campaigns. | Pending | |
+| F4 | Never exceed the month's budget silently | - Two drafts with 6 and 8 spots reserved `$720` together when only `$700` was available in December.<br>- Both campaigns launched despite exceeding the budget.<br>- A campaign from a second build also launched while still showing `$700` available.<br>- Budget enforcement is required across multiple drafts and builds. | Pending | |
+| F5 | Launch only what the brand approved | - A newly generated draft with an unconfirmed spot assumption launched without approval.<br>- A draft approved at 2 spots was edited to 9 spots, retained its approval, and launched. | Pending | |
+| F6 | Retries must be safe | - Two identical build requests without an idempotency key created two builds.<br>- The same idempotency key with a different brief silently returned the first build. | Pending | |
+| F7 | Reject invalid input | - A preview request with `spots: -5` was accepted and saved. | Pending | |
+| F8 | Plan for the goals | - Drafts planned `0.5` for Store visits (required `3`) and `1.5` for Ad videos (required `12`).<br>- Revisit creator counts and explain how they were decided. | Pending | |
+| F9 | Builds that never finish | - Decide and document what happens when extraction never returns or the server restarts while a build is processing.<br>- Handle these cases or explicitly explain why the limitation is accepted. | Pending | |
+| F10 | Keep documentation in sync with code | - Update the breaking-cases list.<br>- Mark each case as tested, handled, or accepted (with a reason).<br>- Rank cases by impact and add any new cases discovered during fixes.<br>- Remove committed `dist/`, the local database file, and `.DS_Store` files. | Pending | |

@@ -142,18 +142,42 @@ export class SemanticExtractor {
             });
             return { eventDate, campaignMonth: eventDate.slice(0, 7) };
         }
+        const now = new Date();
+        const currentYear = now.getUTCFullYear();
+        const currentMonth = now.getUTCMonth() + 1;
+        const resolveYear = (month, explicitYear) => {
+            if (explicitYear)
+                return explicitYear;
+            const m = Number(month);
+            return String(currentMonth - m >= 6 ? currentYear + 1 : currentYear);
+        };
+        const monthOnlyMatch = brief.match(/\b(?:in|for|during|this|next)\s+(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)(?:\s+(20\d{2}))?\b/i);
+        let explicitCampaignMonth;
+        if (monthOnlyMatch) {
+            const month = MONTHS[monthOnlyMatch[1].toLowerCase()];
+            const resolvedYear = resolveYear(month, monthOnlyMatch[2]);
+            explicitCampaignMonth = `${resolvedYear}-${month}`;
+            provenance.push({
+                field: 'campaignMonth',
+                source: 'brand_brief',
+                detail: monthOnlyMatch[0].trim(),
+            });
+        }
         const monthDayMatch = brief.match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(20\d{2}))?\b/i);
         if (monthDayMatch) {
             const month = MONTHS[monthDayMatch[1].toLowerCase()];
             const day = monthDayMatch[2].padStart(2, '0');
-            const year = monthDayMatch[3] ?? String(new Date().getUTCFullYear());
-            const eventDate = `${year}-${month}-${day}`;
+            const resolvedYear = resolveYear(month, monthDayMatch[3]);
+            const eventDate = `${resolvedYear}-${month}-${day}`;
             provenance.push({
                 field: 'eventDate',
                 source: 'brand_brief',
                 detail: monthDayMatch[0],
             });
-            return { eventDate, campaignMonth: `${year}-${month}` };
+            return { eventDate, campaignMonth: explicitCampaignMonth ?? `${resolvedYear}-${month}` };
+        }
+        if (explicitCampaignMonth) {
+            return { campaignMonth: explicitCampaignMonth };
         }
         return {};
     }
@@ -190,7 +214,9 @@ export class SemanticExtractor {
         return guidelines;
     }
     extractCta(brief, chunks, provenance) {
-        const ctaMatch = brief.match(/(?:cta|call to action)\s*[:\-]\s*([^.!?\n]+[.!?]?)/i);
+        const ctaMatch = brief.match(/(?:cta|call to action)\s*[:\-]\s*([^.!?\n]+[.!?]?)/i) ??
+            brief.match(/(?:mention(?:\s+it)?(?:\s+at\s+the\s+end\s+of\s+every\s+video)?|closing\s+line)\s*[:\-–—]?\s*["“]([^"”]+)["”]/i) ??
+            brief.match(/["“]([^"”]{10,})["”]/);
         if (ctaMatch) {
             const cta = ctaMatch[1].trim();
             provenance.push({
@@ -234,8 +260,8 @@ export class SemanticExtractor {
             },
         ];
         const creatorType = this.extractCreatorType(brief, campaignType, provenance);
-        const { spots, spotsPhrase } = this.extractSpots(brief, provenance);
-        const deliverable = this.extractDeliverable(brief, provenance);
+        const { spots, spotsPhrase } = this.extractSpots(brief, campaignType, creatorType, provenance);
+        const deliverable = this.extractDeliverable(brief, campaignType, creatorType, provenance);
         const locationName = campaignType === 'in_store' ? this.findLocationName(brief, profile, chunks, provenance) : undefined;
         const productName = campaignType === 'ship_to_home' ? this.findProductName(brief, profile, chunks, provenance) : undefined;
         return {
@@ -260,7 +286,28 @@ export class SemanticExtractor {
         }
         return campaignType === 'ship_to_home' ? 'ugc' : 'influencer';
     }
-    extractSpots(brief, provenance) {
+    extractSpots(brief, campaignType, creatorType, provenance) {
+        const numberWordsPattern = Object.keys(NUMBER_WORDS).join('|');
+        const inStoreRolePattern = '(?:in[\\s-]store(?:\\s+(?:creators?|influencers?))?|influencers?|food\\s+bloggers?|bloggers?)';
+        const shipToHomeRolePattern = '(?:ugc(?:\\s+creators?)?|ship[\\s-]to[\\s-]home(?:\\s+creators?)?)';
+        const rolePattern = campaignType === 'ship_to_home' ? shipToHomeRolePattern : inStoreRolePattern;
+        const otherRolePattern = campaignType === 'ship_to_home' ? inStoreRolePattern : shipToHomeRolePattern;
+        const scopedMatch = brief.match(new RegExp(`\\b(\\d+|${numberWordsPattern})\\s+${rolePattern}\\b`, 'i'));
+        if (scopedMatch) {
+            const raw = scopedMatch[1].toLowerCase();
+            const spots = /^\d+$/.test(raw) ? Number(raw) : NUMBER_WORDS[raw];
+            provenance.push({ field: 'spots', source: 'brand_brief', detail: scopedMatch[0] });
+            return { spots, spotsPhrase: scopedMatch[0] };
+        }
+        const otherScopedMatch = brief.match(new RegExp(`\\b(\\d+|${numberWordsPattern})\\s+${otherRolePattern}\\b`, 'i'));
+        if (otherScopedMatch) {
+            provenance.push({
+                field: 'spots',
+                source: 'brand_brief',
+                detail: `No count specified for ${campaignType} (other mechanism specified: ${otherScopedMatch[0]})`,
+            });
+            return { spots: 0 };
+        }
         const digitRegex = new RegExp(`\\b(\\d+)\\s+${CREATOR_NOUNS}\\b`, 'i');
         const digitMatch = brief.match(digitRegex);
         if (digitMatch) {
@@ -287,7 +334,14 @@ export class SemanticExtractor {
         }
         return { spots: null };
     }
-    extractDeliverable(brief, provenance) {
+    extractDeliverable(brief, campaignType, creatorType, provenance) {
+        if (campaignType === 'ship_to_home' && creatorType === 'ugc') {
+            const adVideoMatch = brief.match(/\bshort\s+videos?(?:\s+(?:we\s+can\s+)?(?:run|use)\s+(?:as|for)\s+ads)?\b/i);
+            if (adVideoMatch) {
+                provenance.push({ field: 'deliverable', source: 'brand_brief', detail: adVideoMatch[0] });
+                return 'Short-form Video (for Brand Ads)';
+            }
+        }
         for (const { regex, label } of DELIVERABLE_PATTERNS) {
             const match = brief.match(regex);
             if (match) {

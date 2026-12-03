@@ -15,8 +15,9 @@ export function calculateDraftBudget(
   profile: BrandProfile,
   input: BudgetInput,
 ): BudgetCalculation {
-  const existingCommitments = profile.existingCommitments[input.campaignMonth] ?? 0;
-  const availableMonthlyBudget = Math.max(0, profile.monthlyCashBudget - existingCommitments);
+  const rawCommitment = profile.existingCommitments[input.campaignMonth];
+  const existingCommitments = rawCommitment !== undefined ? rawCommitment : null;
+  const availableMonthlyBudget = Math.max(0, profile.monthlyCashBudget - (existingCommitments ?? 0));
 
   const maxReserved = roundCurrency(input.payPerCreator * input.spots);
   const expectedCompletions = input.spots * profile.completionRate;

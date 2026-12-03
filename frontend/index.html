@@ -35,7 +35,7 @@
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Northside Noodle Campaign Service</h1>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Brand: Northside Noodle (2026-12)
+              <span id="headerBrandSubtitle">Brand: Northside Noodle (2026-12)</span>
             </span>
           </div>
           <p class="text-sm text-slate-500 mt-0.5">Submit a campaign brief, review drafts, confirm spots, preview, and launch.</p>
@@ -44,7 +44,7 @@
 
       <div class="flex items-center gap-2 self-start md:self-auto">
         <button id="toggle-profile-btn" type="button" class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 transition">
-          <span>Dec Cash: <strong class="text-slate-900">$700</strong> avail</span>
+          <span id="headerCashSummary">Dec Cash: <strong class="text-slate-900">$700</strong> avail</span>
           <span class="text-slate-300">|</span>
           <span>Goals: <strong class="text-slate-900">12</strong> vids, <strong class="text-slate-900">3</strong> visits</span>
           <span class="text-slate-400">▾</span>
@@ -70,11 +70,11 @@
           </div>
           <div class="bg-white p-3 rounded-xl border border-slate-200/80">
             <div class="text-[11px] font-medium text-slate-500">Existing Commitments</div>
-            <div class="text-base font-bold text-slate-900 mt-0.5">$1,300.00</div>
+            <div id="profileCommitmentsValue" class="text-base font-bold text-slate-900 mt-0.5">$1,300.00</div>
           </div>
           <div class="bg-emerald-50/40 p-3 rounded-xl border border-emerald-200">
-            <div class="text-[11px] font-medium text-emerald-700">Available (2026-12)</div>
-            <div class="text-base font-bold text-emerald-800 mt-0.5">$700.00</div>
+            <div id="profileAvailableLabel" class="text-[11px] font-medium text-emerald-700">Available (2026-12)</div>
+            <div id="profileAvailableValue" class="text-base font-bold text-emerald-800 mt-0.5">$700.00</div>
           </div>
           <div class="bg-white p-3 rounded-xl border border-slate-200/80">
             <div class="text-[11px] font-medium text-slate-500">Completion Rate</div>

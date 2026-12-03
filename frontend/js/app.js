@@ -98,6 +98,35 @@ async function loadDrafts(buildId) {
 }
 
 function renderDrafts(drafts, combinedSummary) {
+  const firstBudget = drafts?.[0]?.budgetCalculation;
+  if (firstBudget) {
+    const commitmentsEl = document.getElementById('profileCommitmentsValue');
+    const availableLabelEl = document.getElementById('profileAvailableLabel');
+    const availableValueEl = document.getElementById('profileAvailableValue');
+    if (commitmentsEl) {
+      commitmentsEl.textContent =
+        firstBudget.existingCommitments === null
+          ? 'Unknown'
+          : `$${firstBudget.existingCommitments.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    if (availableLabelEl) {
+      availableLabelEl.textContent = `Available (${firstBudget.campaignMonth})`;
+    }
+    if (availableValueEl) {
+      availableValueEl.textContent = `$${firstBudget.availableMonthlyBudget.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    const headerBrandEl = document.getElementById('headerBrandSubtitle');
+    if (headerBrandEl) {
+      headerBrandEl.textContent = `Brand: Northside Noodle (${firstBudget.campaignMonth})`;
+    }
+    const headerCashEl = document.getElementById('headerCashSummary');
+    if (headerCashEl) {
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthIdx = Number(firstBudget.campaignMonth.split('-')[1]) - 1;
+      const monthLabel = monthNames[monthIdx] || firstBudget.campaignMonth;
+      headerCashEl.innerHTML = `${monthLabel} Cash: <strong class="text-slate-900">$${firstBudget.availableMonthlyBudget.toLocaleString('en-US')}</strong> avail`;
+    }
+  }
   draftsContainer.innerHTML = '';
 
   if (combinedSummary) {
@@ -206,7 +235,7 @@ function renderDrafts(drafts, combinedSummary) {
 
       <div class="text-sm text-slate-700 space-y-1">
         <p><strong>Creative Guidelines:</strong> ${draft.creativeGuidelines.join(' ')}</p>
-        <p><strong>Exact CTA:</strong> <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">"${draft.cta}"</span></p>
+        <p><strong>CTA:</strong> <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">"${draft.cta}"</span></p>
       </div>
 
       ${conflictHtml}

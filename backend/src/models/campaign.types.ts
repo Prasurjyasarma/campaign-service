@@ -122,7 +122,7 @@ export interface BudgetOption {
 export interface BudgetCalculation {
   campaignMonth: string;
   monthlyCashBudget: number;
-  existingCommitments: number;
+  existingCommitments: number | null;
   availableMonthlyBudget: number;
   briefStatedBudget?: number;
   maxReserved: number;
