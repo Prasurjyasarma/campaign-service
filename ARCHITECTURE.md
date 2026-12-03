@@ -700,3 +700,31 @@ These are future considerations, not requirements for the local assignment.
 - The provisional one-spot assumption requires owner confirmation before launch.
 
 The priority is correctness, safe processing, traceability, test coverage and clear communication of assumptions rather than unnecessary infrastructure.
+
+---
+
+## Part 3: Day 2 Change Request Updates
+
+### New Endpoints
+- `PATCH /api/drafts/:id` — Edits one or more draft fields post-build, tags `'brand_edit'` in `provenance`, recalculates `budgetCalculation`, `goalContribution`, `closureConflict`, and `validationResults`, and resets `approved` → `draft`. Rejects `launched` drafts with `409 Conflict`.
+- `PUT /api/profiles/:brandId` — Replaces the `BrandProfile` (including `defaults`, `existingCommitments`, `monthlyCashBudget`, and `maxSpotsPerCampaign`).
+- `POST /api/builds/:id/rebuild` — Rebuilds non-launched drafts against the current `BrandProfile` and validation rules, preserving `'brand_brief'` and `'brand_edit'` fields, recomputing profile-derived fields, surfacing rule-breaking brand-set values as blockers without silent clamping, and returning `{ buildId, drafts, skippedLaunchedDraftIds, draftReports, totalEffects, blockers }`.
+
+### Decision Record: Day 2 Rebuild & Provenance Preservation
+- **Decision:** Use per-field provenance (`'brand_brief'` and `'brand_edit'` = brand-locked; `'brand_profile'`, `'system_default'`, `'explicit_assumption'` = recomputable) rather than re-running LLM/fixture extraction on rebuild.
+- **Alternatives:** Re-running extraction from scratch (risks non-deterministic drift and loses post-build `'brand_edit'` changes) or overwriting all fields from profile (violates "never lose what the brand stated or edited").
+- **Why:** Deterministic, fast (synchronous), preserves brand intent, and enables exact field-level `changedFields` and `effects` diffing.
+
+### Breaking Cases (Ranked by Impact)
+| Rank | Case | Status | Details / Reason |
+|---|---|---|---|
+| 1 | **Brand-set values violating new rules on rebuild (`spots > maxSpotsPerCampaign`)** | **Tested** | Preserved without silent clamping; surfaced as `MAX_SPOTS_EXCEEDED` blocker in `rebuildBuild` and `validationResults`. |
+| 2 | **Editing or rebuilding already-launched drafts** | **Handled** | `editDraft` throws `409 Conflict`; `rebuildBuild` skips `launched` drafts (`skippedLaunchedDraftIds`). |
+| 3 | **Monthly budget exceeded across concurrent/launched campaigns** | **Tested** | `validateDraft` flags `BUDGET_EXCEEDED`; `LaunchService` sums launched commitments before launch. |
+| 4 | **Duplicate / concurrent launch requests** | **Tested** | `LaunchService.launchDraft` is idempotent and uses optimistic concurrency (`expectedUpdatedAt`, `expectedSpots`). |
+| 5 | **Retried build requests with/without `Idempotency-Key`** | **Tested** | Deduplicates identical retries; rejects conflicting `Idempotency-Key` payloads with `409 Conflict`. |
+| 6 | **In-store campaign overlapping location `closedPeriods`** | **Tested** | Fully closed drafts blocked at build; partial overlaps attach `closureConflict` with `splitDraft` option and live check on `GET /api/campaigns`. |
+| 7 | **Server restart or hanging extraction mid-build (F9)** | **Tested** | `EXTRACTION_TIMEOUT_MS` (`30000`ms) fails hung extractions; `failStuckBuilds` marks leftover `processing`/`queued` builds as `failed` on startup. |
+| 8 | **Invalid input payloads (`spots: -5`, empty brief, unknown fields)** | **Tested** | Strict Zod schemas reject invalid payloads with `400 ValidationError`. |
+| 9 | **ChromaDB unavailable in local/CI environments** | **Handled** | `SemanticExtractor` and `indexBrandProfile` degrade gracefully to regex/dictionary extraction. |
+| 10 | **Rebuild after `splitDraft` on a closed-period draft** | **Accepted** | `rebuildBuild` updates each split draft individually rather than re-splitting from `extractionResult`. |

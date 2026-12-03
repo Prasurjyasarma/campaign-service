@@ -108,4 +108,45 @@ describe('Day 2: Profile replace & Build rebuild', () => {
     );
     expect(draftReport.effects.budgetDelta.maxReserved).toBe(75);
   });
+
+  it('preserves brand-set spots > 6 on rebuild and reports MAX_SPOTS_EXCEEDED as a blocker', async () => {
+    const app = createApp({ dbPath: ':memory:', extractor: new FixtureExtractor() });
+
+    const buildRes = await request(app)
+      .post('/api/builds')
+      .send({
+        brandId: 'northside-noodle',
+        brief: 'We want 3 UGC creators to visit Wicker Park in December 2026.',
+      });
+    expect(buildRes.status).toBe(202);
+    const buildId = buildRes.body.build.id;
+
+    await new Promise((r) => setTimeout(r, 50));
+    const draftsRes = await request(app).get(`/api/builds/${buildId}/drafts`);
+    const draftId = draftsRes.body.drafts[0].id;
+
+    // Brand edits spots to 8 (exceeds default maxSpotsPerCampaign = 6)
+    const editRes = await request(app)
+      .patch(`/api/drafts/${draftId}`)
+      .send({ spots: 8 });
+    expect(editRes.status).toBe(200);
+    expect(editRes.body.draft.spots).toBe(8);
+
+    // Rebuild: spots must remain 8 (never silently clamped) and MAX_SPOTS_EXCEEDED must be reported in blockers
+    const rebuildRes = await request(app).post(`/api/builds/${buildId}/rebuild`);
+    expect(rebuildRes.status).toBe(200);
+
+    const rebuilt = rebuildRes.body.drafts.find((d: { id: string }) => d.id === draftId);
+    expect(rebuilt.spots).toBe(8);
+    expect(rebuilt.validationResults.valid).toBe(false);
+    expect(rebuildRes.body.blockers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          draftId,
+          code: 'MAX_SPOTS_EXCEEDED',
+          field: 'spots',
+        }),
+      ]),
+    );
+  });
 });
