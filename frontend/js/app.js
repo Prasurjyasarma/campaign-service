@@ -251,7 +251,14 @@ async function renderDrafts(drafts, combinedSummary) {
 
   for (const draft of drafts) {
     const card = document.createElement('div');
-    card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-6';
+    card.className = 'rounded-2xl shadow-sm p-6';
+    if (draft.campaignType === 'in_store' || draft.campaignType === 'in-store') {
+      card.style.background = 'linear-gradient(135deg, #F4FDF6 0%, #EBFBEF 45%, #FFFFFF 100%)';
+      card.style.border = '1px solid #BBF7D0';
+    } else {
+      card.style.background = 'linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 45%, #FFFFFF 100%)';
+      card.style.border = '1px solid #BFDBFE';
+    }
     card.id = `draft-${draft.id}`;
 
     const nonBudgetValidation = {
@@ -311,11 +318,15 @@ async function renderDrafts(drafts, combinedSummary) {
       </div>
 
       ${
-        draft.campaignType === 'in_store' || draft.campaignType === 'in-store'
+        (draft.campaignType === 'in_store' || draft.campaignType === 'in-store') &&
+        !/\(\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}\)$/.test(draft.title || '')
           ? `<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-sm mb-4">
               <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Locations &amp; Open Hours</div>
               <div class="grid grid-cols-1 ${locationMentioned ? 'md:grid-cols-1' : 'md:grid-cols-2'} gap-3">
-                ${locationsHtml}
+                ${(draft.locationId || draft.locationName
+                  ? dbLocations.filter((l) => l.id === draft.locationId || l.name.toLowerCase() === (draft.locationName || '').toLowerCase())
+                  : locationsToRender
+                ).map(renderLocationCard).join('')}
               </div>
             </div>`
           : ''
@@ -670,6 +681,16 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
     document.getElementById('edit-draft-pay').value = draft.payPerCreator;
     document.getElementById('edit-draft-turnaround').value = draft.turnaroundDays;
     document.getElementById('edit-draft-deliverables').value = draft.deliverables;
+    const postingInput = document.getElementById('edit-draft-posting-dates');
+    const postingHint = document.getElementById('edit-draft-posting-dates-hint');
+    if (postingInput) {
+      postingInput.value = (draft.postingDates || []).join(', ');
+    }
+    if (postingHint) {
+      postingHint.textContent = draft.campaignStartDate && draft.campaignEndDate
+        ? `(${draft.campaignStartDate} to ${draft.campaignEndDate})`
+        : '';
+    }
     const ctaWrapper = document.getElementById('edit-draft-cta-wrapper');
     const ctaInput = document.getElementById('edit-draft-cta');
     if (ctaWrapper && ctaInput) {
@@ -684,7 +705,8 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
     const locWrapper = document.getElementById('edit-draft-location-wrapper');
     const locSelect = document.getElementById('edit-draft-location');
     if (locWrapper && locSelect) {
-      if (draft.campaignType === 'in_store') {
+      const isSplitDraft = /\(\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}\)$/.test(draft.title || '');
+      if (draft.campaignType === 'in_store' && !isSplitDraft) {
         const profile = await getBrandProfile(draft.brandId);
         locSelect.innerHTML = (profile?.locations || [])
           .map((loc) => `<option value="${loc.id}" ${loc.id === draft.locationId ? 'selected' : ''}>${loc.name}</option>`)
@@ -717,6 +739,13 @@ getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
       const locSelect = document.getElementById('edit-draft-location');
       if (locWrapper && locSelect && !locWrapper.classList.contains('hidden') && locSelect.value) {
         payload.locationId = locSelect.value;
+      }
+      const postingInput = document.getElementById('edit-draft-posting-dates');
+      if (postingInput) {
+        payload.postingDates = postingInput.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
       }
       const res = await fetch(`/api/drafts/${draftId}`, {
         method: 'PATCH',

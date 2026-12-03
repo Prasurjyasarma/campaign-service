@@ -79,16 +79,42 @@ describe('6-spot validation rule', () => {
     );
   });
 
-  it('warns with CTA_CLOSED_PERIOD_CONFLICT when in_store CTA mentions a date in a closedPeriod', () => {
+  it('blocks approval with CTA_CLOSED_PERIOD_CONFLICT error when in_store CTA mentions a date in a closedPeriod', () => {
     const draft = makeValidDraft({
       cta: 'Come taste it with us on December 12th!',
     });
     const result = validateDraft(draft, DEFAULT_NORTHSIDE_PROFILE);
-    expect(result.warnings).toContainEqual(
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContainEqual(
       expect.objectContaining({
         code: 'CTA_CLOSED_PERIOD_CONFLICT',
         field: 'cta',
-        severity: 'warning',
+        severity: 'error',
+      }),
+    );
+  });
+
+  it('flags POSTING_DATE_LOCATION_CLOSED and CTA_LOCATION_CLOSED on closed days of the week', () => {
+    // 2026-12-06 is a Sunday (Wicker Park sun: [])
+    const draft = makeValidDraft({
+      campaignEndDate: '2026-12-07',
+      postingDates: ['2026-12-06'],
+      cta: 'Join us on December 6th!',
+    });
+    const result = validateDraft(draft, DEFAULT_NORTHSIDE_PROFILE);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({
+        code: 'POSTING_DATE_LOCATION_CLOSED',
+        field: 'postingDates',
+        severity: 'error',
+      }),
+    );
+    expect(result.errors).toContainEqual(
+      expect.objectContaining({
+        code: 'CTA_LOCATION_CLOSED',
+        field: 'cta',
+        severity: 'error',
       }),
     );
   });

@@ -114,7 +114,7 @@ describe('Campaign Service API Integration Tests', () => {
       .send({ brandId: 'northside-noodle', brief: sampleBrief });
     const build = await waitForBuildCompletion(app, createRes.body.build.id);
     const draftsRes = await request(app).get(`/api/builds/${build.id}/drafts`);
-    const draftId = draftsRes.body.drafts[0].id;
+    const draftId = draftsRes.body.drafts[1].id;
 
     // Invalid: 0 spots
     const invalidPreview = await request(app)
@@ -143,7 +143,7 @@ describe('Campaign Service API Integration Tests', () => {
       .send({ brandId: 'northside-noodle', brief: sampleBrief });
     const build = await waitForBuildCompletion(app, createRes.body.build.id);
     const draftsRes = await request(app).get(`/api/builds/${build.id}/drafts`);
-    const draftId = draftsRes.body.drafts[0].id;
+    const draftId = draftsRes.body.drafts[1].id;
 
     // Preview & approve with 2 spots
     const previewRes = await request(app)

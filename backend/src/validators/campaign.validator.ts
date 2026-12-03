@@ -143,13 +143,40 @@ export function validateDraft(
           (cp) => ctaDate >= cp.startDate && ctaDate <= cp.endDate,
         );
         if (hit) {
-          warnings.push({
+          errors.push({
             code: 'CTA_CLOSED_PERIOD_CONFLICT',
             field: 'cta',
-            message: `CTA mentions "${ctaDate}", which falls within a closed period at ${location!.name} (${hit.startDate} to ${hit.endDate}${hit.reason ? `: ${hit.reason}` : ''}). Consider updating the CTA via Edit Draft.`,
-            severity: 'warning',
+            message: `CTA mentions "${ctaDate}", which falls within a closed period at ${location!.name} (${hit.startDate} to ${hit.endDate}${hit.reason ? `: ${hit.reason}` : ''}). Update the CTA via Edit Draft.`,
+            severity: 'error',
           });
           break;
+        }
+      }
+    }
+
+    // 11. Closed-day validation against location openingHours (postingDates & CTA dates)
+    if (location?.openingHours && Object.keys(location.openingHours).length > 0) {
+      for (const postingDate of draft.postingDates) {
+        if (isDayClosed(location.openingHours, postingDate)) {
+          errors.push({
+            code: 'POSTING_DATE_LOCATION_CLOSED',
+            field: 'postingDates',
+            message: `Posting date "${postingDate}" falls on a day when ${location.name} is closed.`,
+            severity: 'error',
+          });
+        }
+      }
+      if (draft.cta) {
+        for (const ctaDate of extractDatesFromText(draft.cta, draft.campaignMonth)) {
+          if (isDayClosed(location.openingHours, ctaDate)) {
+            errors.push({
+              code: 'CTA_LOCATION_CLOSED',
+              field: 'cta',
+              message: `CTA mentions "${ctaDate}", which falls on a day when ${location.name} is closed.`,
+              severity: 'error',
+            });
+            break;
+          }
         }
       }
     }
@@ -193,4 +220,16 @@ function extractDatesFromText(text: string, campaignMonth: string): string[] {
     }
   }
   return results;
+}
+
+const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+function isDayClosed(openingHours: Record<string, string | string[]>, isoDate: string): boolean {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!y || !m || !d) return false;
+  const dayKey = DAY_KEYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const entry = Object.entries(openingHours).find(([k]) => k.toLowerCase() === dayKey)?.[1];
+  if (entry === undefined) return false;
+  if (Array.isArray(entry)) return entry.length === 0;
+  return entry.trim().toLowerCase() === 'closed';
 }
