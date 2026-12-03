@@ -5,6 +5,9 @@ import { getCurrentMonthInTimezone, getMonthDateRange } from './date.service.js'
 import { calculateGoalContribution } from './goal.service.js';
 import { validateDraft } from '../validators/campaign.validator.js';
 export function planCampaignDrafts(buildId, extraction, profile, clock = systemClock) {
+    if (extraction.mechanisms.length === 0) {
+        throw new Error('Brief is irrelevant or lacks campaign details (no campaign type, creators, or deliverables found).');
+    }
     const nowIso = clock.now().toISOString();
     const campaignMonth = extraction.campaignMonth ?? getCurrentMonthInTimezone(profile.timezone, clock);
     const { startDate, endDate } = getMonthDateRange(campaignMonth);

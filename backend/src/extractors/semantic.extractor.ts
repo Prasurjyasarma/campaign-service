@@ -311,6 +311,13 @@ export class SemanticExtractor implements BriefExtractor {
     if (hasInStore) types.push('in_store');
     if (hasShipToHome) types.push('ship_to_home');
     if (types.length === 0) {
+      const hasCampaignSignal =
+        /\b(creators?|influencers?|ugc|food\s+bloggers?|bloggers?|reels?|tiktoks?|youtube\s+shorts?|stor(?:y|ies)|videos?|budget)\b/i.test(
+          brief,
+        ) || /\$\s*\d/.test(brief);
+      if (!hasCampaignSignal) {
+        return [];
+      }
       types.push(profile?.enabledCampaignTypes[0] ?? 'in_store');
     }
 
