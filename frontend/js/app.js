@@ -43,18 +43,31 @@ briefForm.addEventListener('submit', async (e) => {
   const brief = briefInput.value.trim();
   const mode = modeSelect.value;
 
+  const submitBtn = briefForm.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+  }
+
   setBuildStatus(`Submitting brief (mode: ${mode})...`, 'info');
 
   try {
     const res = await fetch('/api/builds', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': crypto.randomUUID(),
+      },
       body: JSON.stringify({
         brandId: 'northside-noodle',
         brief,
         extractionOptions: { mode },
       }),
     });
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
     const data = await res.json();
     if (!res.ok) {
       setBuildStatus(`Error: ${data.message || 'Failed to submit brief'}`, 'error');
@@ -64,6 +77,10 @@ briefForm.addEventListener('submit', async (e) => {
     setBuildStatus(`Build ${data.build.id} is ${data.build.status}...`, 'info');
     await pollBuild(data.build.id);
   } catch (err) {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    }
     setBuildStatus(`Request failed: ${err.message}`, 'error');
   }
 });

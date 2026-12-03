@@ -44,6 +44,14 @@ export class BuildRepository {
     return row ? this.mapRow(row) : null;
   }
 
+  findActiveByBrandAndBrief(brandId: string, brief: string): BuildRecord | null {
+    const stmt = this.db.prepare(
+      `SELECT * FROM builds WHERE brand_id = ? AND brief = ? AND status != 'failed' ORDER BY created_at DESC LIMIT 1`,
+    );
+    const row = stmt.get(brandId, brief) as BuildRow | undefined;
+    return row ? this.mapRow(row) : null;
+  }
+
   updateStatus(id: string, status: BuildStatus, updatedAt: string, error: string | null = null): void {
     const stmt = this.db.prepare(`
       UPDATE builds SET status = ?, error = ?, updated_at = ? WHERE id = ?

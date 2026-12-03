@@ -6,6 +6,7 @@ import { BuildRepository } from '../repositories/build.repository.js';
 import { DraftRepository } from '../repositories/draft.repository.js';
 import { ProfileRepository } from '../repositories/profile.repository.js';
 import { BuildWorker } from '../workers/build.worker.js';
+import { ConflictError } from './launch.service.js';
 
 export class NotFoundError extends Error {
   constructor(message: string) {
@@ -36,6 +37,14 @@ export class BuildService {
 
     if (input.idempotencyKey) {
       const existing = this.buildRepo.findByIdempotencyKey(input.idempotencyKey);
+      if (existing) {
+        if (existing.brandId !== input.brandId || existing.brief !== input.brief) {
+          throw new ConflictError('Idempotency key already used with a different brand or brief.');
+        }
+        return { build: existing, deduplicated: true };
+      }
+    } else {
+      const existing = this.buildRepo.findActiveByBrandAndBrief(input.brandId, input.brief);
       if (existing) {
         return { build: existing, deduplicated: true };
       }
