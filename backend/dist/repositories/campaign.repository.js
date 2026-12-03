@@ -25,6 +25,14 @@ export class CampaignRepository {
         const rows = stmt.all();
         return rows.map((r) => this.mapRow(r));
     }
+    getLaunchedReservedForMonth(brandId, campaignMonth) {
+        const stmt = this.db.prepare(`SELECT * FROM campaigns WHERE brand_id = ?`);
+        const rows = stmt.all(brandId);
+        return rows
+            .map((r) => this.mapRow(r))
+            .filter((c) => c.campaignSnapshot.campaignMonth === campaignMonth)
+            .reduce((sum, c) => sum + (c.campaignSnapshot.budgetCalculation?.maxReserved ?? 0), 0);
+    }
     mapRow(row) {
         return {
             id: row.id,

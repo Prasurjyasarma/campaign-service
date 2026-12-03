@@ -49,11 +49,13 @@ export class LaunchService {
         if (input.confirmAssumptions) {
             updated.assumptions = updated.assumptions.map((a) => ({ ...a, confirmed: true }));
         }
+        const launchedCommitments = this.campaignRepo.getLaunchedReservedForMonth(updated.brandId, updated.campaignMonth);
         updated.budgetCalculation = calculateDraftBudget(profile, {
             payPerCreator: updated.payPerCreator,
             spots: updated.spots,
             campaignMonth: updated.campaignMonth,
             briefStatedBudget: updated.budgetCalculation.briefStatedBudget,
+            launchedCommitments,
         });
         updated.goalContribution = calculateGoalContribution(profile, {
             campaignType: updated.campaignType,
@@ -94,6 +96,18 @@ export class LaunchService {
         const validation = validateDraft(draft, profile);
         if (!validation.valid) {
             throw new ValidationError('Draft failed validation at launch.', validation.errors);
+        }
+        // Enforce monthly budget across all launched campaigns for this brand & month
+        const launchedCommitments = this.campaignRepo.getLaunchedReservedForMonth(draft.brandId, draft.campaignMonth);
+        const liveBudget = calculateDraftBudget(profile, {
+            payPerCreator: draft.payPerCreator,
+            spots: draft.spots,
+            campaignMonth: draft.campaignMonth,
+            briefStatedBudget: draft.budgetCalculation.briefStatedBudget,
+            launchedCommitments,
+        });
+        if (liveBudget.maxReserved > liveBudget.availableMonthlyBudget) {
+            throw new ConflictError(`Cannot launch: $${liveBudget.maxReserved} exceeds remaining ${draft.campaignMonth} budget ($${liveBudget.availableMonthlyBudget} available after $${launchedCommitments} in launched campaigns).`);
         }
         const nowIso = this.clock.now().toISOString();
         const launchedDraft = {
