@@ -4,6 +4,7 @@ export type BuildStatus = 'processing' | 'completed' | 'failed';
 export type DraftStatus = 'draft' | 'approved' | 'launched';
 export type ProvenanceSource =
   | 'brand_brief'
+  | 'brand_edit'
   | 'brand_profile'
   | 'system_default'
   | 'explicit_assumption'

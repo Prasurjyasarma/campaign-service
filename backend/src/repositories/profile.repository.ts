@@ -92,4 +92,17 @@ export class ProfileRepository {
     const row = stmt.get(brandId) as BrandProfileRow | undefined;
     return row ? (JSON.parse(row.data_json) as BrandProfile) : null;
   }
+
+  upsert(profile: BrandProfile): BrandProfile {
+    const now = new Date().toISOString();
+    const stmt = this.db.prepare(`
+      INSERT INTO brand_profiles (brand_id, data_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(brand_id) DO UPDATE SET
+        data_json = excluded.data_json,
+        updated_at = excluded.updated_at
+    `);
+    stmt.run(profile.brandId, JSON.stringify(profile), now, now);
+    return profile;
+  }
 }

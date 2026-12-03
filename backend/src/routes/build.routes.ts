@@ -65,5 +65,14 @@ export function createBuildRoutes(buildService: BuildService): Router {
     }
   });
 
+  router.post('/:id/rebuild', (req, res, next) => {
+    try {
+      const report = buildService.rebuildBuild(req.params.id);
+      res.json(report);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   return router;
 }

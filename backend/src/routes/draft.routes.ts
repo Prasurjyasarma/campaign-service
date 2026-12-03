@@ -18,6 +18,28 @@ const launchSchema = z
   })
   .strict();
 
+const editDraftSchema = z
+  .object({
+    title: z.string().min(1).optional(),
+    spots: z.number().int().positive().max(1000).optional(),
+    deliverables: z.string().min(1).optional(),
+    videosPerCreator: z.number().int().nonnegative().nullable().optional(),
+    payPerCreator: z.number().nonnegative().optional(),
+    storeCreditPerCreator: z.number().nonnegative().optional(),
+    turnaroundDays: z.number().int().positive().optional(),
+    campaignStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    campaignEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    postingDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
+    creativeGuidelines: z.array(z.string()).optional(),
+    cta: z.string().optional(),
+    locationId: z.string().min(1).nullable().optional(),
+    locationName: z.string().min(1).nullable().optional(),
+    productId: z.string().min(1).nullable().optional(),
+    productName: z.string().min(1).nullable().optional(),
+    productValue: z.number().nonnegative().nullable().optional(),
+  })
+  .strict();
+
 export function createDraftRoutes(
   buildService: BuildService,
   launchService: LaunchService,
@@ -27,6 +49,16 @@ export function createDraftRoutes(
   router.get('/:id', (req, res, next) => {
     try {
       const draft = buildService.getDraft(req.params.id);
+      res.json({ draft });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch('/:id', (req, res, next) => {
+    try {
+      const parsed = editDraftSchema.parse(req.body ?? {});
+      const draft = buildService.editDraft(req.params.id, parsed);
       res.json({ draft });
     } catch (err) {
       next(err);

@@ -15,6 +15,7 @@ import { ProfileRepository } from './repositories/profile.repository.js';
 import { createBuildRoutes } from './routes/build.routes.js';
 import { createCampaignRoutes } from './routes/campaign.routes.js';
 import { createDraftRoutes } from './routes/draft.routes.js';
+import { createProfileRoutes } from './routes/profile.routes.js';
 import { BuildService, NotFoundError } from './services/build.service.js';
 import { SentenceTransformerEmbeddingService } from './services/embedding.service.js';
 import { ConflictError, LaunchService, ValidationError } from './services/launch.service.js';
@@ -67,15 +68,7 @@ export function createApp(deps: AppDependencies = {}) {
     res.json({ status: 'ok' });
   });
 
-  app.get('/api/profiles/:brandId', (req, res) => {
-    const profile = profileRepo.findById(req.params.brandId);
-    if (!profile) {
-      res.status(404).json({ error: 'NotFound', message: 'Brand profile not found.' });
-      return;
-    }
-    res.json(profile);
-  });
-
+  app.use('/api/profiles', createProfileRoutes(profileRepo));
   app.use('/api/builds', createBuildRoutes(buildService));
   app.use('/api/drafts', createDraftRoutes(buildService, launchService));
   app.use('/api/campaigns', createCampaignRoutes(launchService));

@@ -72,3 +72,21 @@ Wicker Park is closed for renovation from December 8 to 14. No store visits can 
   When an `in_store` campaign spans both open and closed days, we allow the draft to be created, show a **Closed Period Overlap** warning with the location and closed dates, and give the user two choices:
   1. **Acknowledge & proceed:** Check **"I acknowledge the closed period"** to enable **Approve Draft** and schedule visits outside the closed dates.
   2. **Auto-split:** Click **Auto-Split Around Closed Period** (`POST /api/drafts/:id/split`) to automatically split the campaign into separate open-window drafts (e.g., Dec 1–7 and Dec 15–31) and remove the overlapping draft.
+
+## Change Request
+
+### Part 3: Day 2 Change Request
+
+#### Requirements
+- **Draft Editing:** Brands can edit any draft field after a build (`PATCH /api/drafts/:id`).
+- **Profile Replacement:** Brands can replace their profile (`PUT /api/profiles/:brandId`), including default pay rates and monthly commitments.
+- **Build Rebuild:** Brands can request a build's drafts to be rebuilt against the current profile and validation rules (`POST /api/builds/:id/rebuild`).
+- **6-Spot Limit:** New validation rule enforcing a maximum of 6 spots per campaign (`MAX_SPOTS_EXCEEDED`).
+
+#### Rebuild Rules & Design Decisions
+- **Provenance Preservation:** Keep every value stated in the brief (`brand_brief`) or explicitly edited by the brand (`brand_edit`). Recompute every value derived from the profile, defaults, or calculations (`brand_profile`, `system_default`, `explicit_assumption`, etc.).
+- **Blocker Reporting:** Apply current validation rules (including the 6-spot limit). If a brand-set value breaks a rule, preserve the value and report it as a blocker—never change it silently.
+- **Change Report:** Return a structured report listing each changed field (`field`, `oldValue`, `newValue`, `reason`) along with the resulting effects on goals and budget.
+- **Open Design Choices:**
+  - Launched drafts are frozen and skipped during rebuilds.
+  - Rebuilds run synchronously (`POST /api/builds/:id/rebuild`) using the cached `extractionResult` on the `BuildRecord`.

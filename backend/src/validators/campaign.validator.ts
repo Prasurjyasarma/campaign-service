@@ -119,6 +119,16 @@ export function validateDraft(
     });
   }
 
+  // 9. Maximum 6 spots per campaign
+  if (draft.spots > 6) {
+    errors.push({
+      code: 'MAX_SPOTS_EXCEEDED',
+      field: 'spots',
+      message: `Campaign spots (${draft.spots}) cannot exceed the maximum of 6 spots.`,
+      severity: 'error',
+    });
+  }
+
   return {
     valid: errors.length === 0,
     errors,

@@ -686,3 +686,145 @@ function renderBrandProfilePanel(profile, monthKey) {
 }
 
 getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
+
+// --- Part 3: Day 2 Edit Draft, Edit Profile & Rebuild Handlers ---
+(function initDay2Handlers() {
+  const editDraftModal = document.getElementById('edit-draft-modal');
+  const closeEditDraftBtn = document.getElementById('close-edit-draft-btn');
+  const editDraftForm = document.getElementById('edit-draft-form');
+
+  const editProfileModal = document.getElementById('edit-profile-modal');
+  const openEditProfileBtn = document.getElementById('open-edit-profile-btn');
+  const closeEditProfileBtn = document.getElementById('close-edit-profile-btn');
+  const editProfileForm = document.getElementById('edit-profile-form');
+
+  const rebuildBtn = document.getElementById('rebuild-build-btn');
+  const rebuildReportPanel = document.getElementById('rebuild-report-panel');
+
+  if (closeEditDraftBtn && editDraftModal) {
+    closeEditDraftBtn.addEventListener('click', () => editDraftModal.close());
+  }
+
+  window.openEditDraftModal = function (draft) {
+    if (!editDraftModal || !draft) return;
+    document.getElementById('edit-draft-id').value = draft.id;
+    document.getElementById('edit-draft-spots').value = draft.spots;
+    document.getElementById('edit-draft-pay').value = draft.payPerCreator;
+    document.getElementById('edit-draft-turnaround').value = draft.turnaroundDays;
+    document.getElementById('edit-draft-deliverables').value = draft.deliverables;
+    editDraftModal.showModal();
+  };
+
+  if (editDraftForm) {
+    editDraftForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const draftId = document.getElementById('edit-draft-id').value;
+      const payload = {
+        spots: Number(document.getElementById('edit-draft-spots').value),
+        payPerCreator: Number(document.getElementById('edit-draft-pay').value),
+        turnaroundDays: Number(document.getElementById('edit-draft-turnaround').value),
+        deliverables: document.getElementById('edit-draft-deliverables').value,
+      };
+      const res = await fetch(`/api/drafts/${draftId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.message || 'Failed to update draft');
+        return;
+      }
+      editDraftModal.close();
+      if (typeof currentBuildId !== 'undefined' && currentBuildId) {
+        const draftsRes = await fetch(`/api/builds/${currentBuildId}/drafts`);
+        const data = await draftsRes.json();
+        await renderDrafts(data.drafts, data.combinedSummary);
+      }
+    });
+  }
+
+  if (openEditProfileBtn && editProfileModal) {
+    openEditProfileBtn.addEventListener('click', async () => {
+      const profile = await getBrandProfile();
+      if (!profile) return;
+      document.getElementById('edit-profile-budget').value = profile.monthlyCashBudget;
+      document.getElementById('edit-profile-commitments').value = profile.existingCommitments?.['2026-12'] ?? 0;
+      document.getElementById('edit-profile-instore-pay').value = profile.defaults.in_store.payPerCreator;
+      document.getElementById('edit-profile-ship-pay').value = profile.defaults.ship_to_home.payPerCreator;
+      editProfileModal.showModal();
+    });
+  }
+
+  if (closeEditProfileBtn && editProfileModal) {
+    closeEditProfileBtn.addEventListener('click', () => editProfileModal.close());
+  }
+
+  if (editProfileForm) {
+    editProfileForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const profile = await getBrandProfile();
+      if (!profile) return;
+      const updated = {
+        ...profile,
+        monthlyCashBudget: Number(document.getElementById('edit-profile-budget').value),
+        existingCommitments: {
+          ...profile.existingCommitments,
+          '2026-12': Number(document.getElementById('edit-profile-commitments').value),
+        },
+        defaults: {
+          ...profile.defaults,
+          in_store: {
+            ...profile.defaults.in_store,
+            payPerCreator: Number(document.getElementById('edit-profile-instore-pay').value),
+          },
+          ship_to_home: {
+            ...profile.defaults.ship_to_home,
+            payPerCreator: Number(document.getElementById('edit-profile-ship-pay').value),
+          },
+        },
+      };
+      const res = await fetch(`/api/profiles/${profile.brandId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated),
+      });
+      if (!res.ok) {
+        alert('Failed to update profile');
+        return;
+      }
+      cachedBrandProfile = await res.json();
+      renderBrandProfilePanel(cachedBrandProfile);
+      editProfileModal.close();
+    });
+  }
+
+  if (rebuildBtn) {
+    rebuildBtn.addEventListener('click', async () => {
+      if (typeof currentBuildId === 'undefined' || !currentBuildId) return;
+      const res = await fetch(`/api/builds/${currentBuildId}/rebuild`, { method: 'POST' });
+      const report = await res.json();
+      if (!res.ok) {
+        alert(report.message || 'Rebuild failed');
+        return;
+      }
+      if (rebuildReportPanel) {
+        const changes = report.draftReports
+          .flatMap((r) => r.changedFields.map((c) => `<li><strong>${r.title}</strong>: ${c.field} (${c.oldValue} → ${c.newValue}) — ${c.reason}</li>`))
+          .join('');
+        const blockers = report.blockers
+          .map((b) => `<li class="text-rose-700">Blocker [${b.code}]: ${b.message}</li>`)
+          .join('');
+        rebuildReportPanel.innerHTML = `
+          <div class="font-semibold text-indigo-900">Rebuild Complete</div>
+          ${changes ? `<ul class="list-disc pl-5 text-xs text-slate-700">${changes}</ul>` : '<p class="text-xs text-slate-600">No field values changed.</p>'}
+          ${blockers ? `<ul class="list-disc pl-5 text-xs">${blockers}</ul>` : ''}
+        `;
+        rebuildReportPanel.classList.remove('hidden');
+      }
+      const draftsRes = await fetch(`/api/builds/${currentBuildId}/drafts`);
+      const data = await draftsRes.json();
+      await renderDrafts(data.drafts, data.combinedSummary);
+    });
+  }
+})();

@@ -2,3 +2,4 @@ node_modules/
 flow_chart.md
 Take-home project Day 1 brief.pdf
 dist/
+.agents/
