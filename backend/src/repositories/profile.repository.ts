@@ -10,7 +10,6 @@ export const DEFAULT_NORTHSIDE_PROFILE: BrandProfile = {
     {
       id: 'loc_wicker',
       name: 'Wicker Park',
-      address: '1420 N Milwaukee Ave, Chicago, IL 60622',
       openingHours: {
         mon: ['11:00-21:00'],
         tue: ['11:00-21:00'],
@@ -20,13 +19,18 @@ export const DEFAULT_NORTHSIDE_PROFILE: BrandProfile = {
         sat: ['11:00-23:00'],
         sun: [],
       },
+      closedPeriods: [
+        {
+          startDate: '2026-12-08',
+          endDate: '2026-12-14',
+          reason: 'Closed for renovation',
+        },
+      ],
     },
     {
       id: 'loc_logan',
       name: 'Logan Square',
       openingHours: {
-        mon: ['11:00-21:00'],
-        tue: ['11:00-21:00'],
       },
     },
   ],

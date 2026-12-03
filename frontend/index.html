@@ -61,32 +61,36 @@
       <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4">
         <div class="flex items-center justify-between mb-3">
           <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Brand Profile (SQLite: brand_profiles)</span>
-          <span class="text-xs font-mono text-slate-400">Timezone: America/Chicago</span>
+          <span id="profileTimezone" class="text-xs font-mono text-slate-400">Timezone: —</span>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
           <div class="bg-white p-3 rounded-xl border border-slate-200/80">
             <div class="text-[11px] font-medium text-slate-500">Monthly Cash Budget</div>
-            <div class="text-base font-bold text-slate-900 mt-0.5">$2,000.00</div>
+            <div id="profileBudgetValue" class="text-base font-bold text-slate-900 mt-0.5">—</div>
           </div>
           <div class="bg-white p-3 rounded-xl border border-slate-200/80">
             <div class="text-[11px] font-medium text-slate-500">Existing Commitments</div>
-            <div id="profileCommitmentsValue" class="text-base font-bold text-slate-900 mt-0.5">$1,300.00</div>
+            <div id="profileCommitmentsValue" class="text-base font-bold text-slate-900 mt-0.5">—</div>
           </div>
           <div class="bg-emerald-50/40 p-3 rounded-xl border border-emerald-200">
-            <div id="profileAvailableLabel" class="text-[11px] font-medium text-emerald-700">Available (2026-12)</div>
-            <div id="profileAvailableValue" class="text-base font-bold text-emerald-800 mt-0.5">$700.00</div>
+            <div id="profileAvailableLabel" class="text-[11px] font-medium text-emerald-700">Available</div>
+            <div id="profileAvailableValue" class="text-base font-bold text-emerald-800 mt-0.5">—</div>
           </div>
           <div class="bg-white p-3 rounded-xl border border-slate-200/80">
             <div class="text-[11px] font-medium text-slate-500">Completion Rate</div>
-            <div class="text-base font-bold text-slate-900 mt-0.5">50%</div>
+            <div id="profileCompletionRateValue" class="text-base font-bold text-slate-900 mt-0.5">—</div>
           </div>
           <div class="bg-white p-3 rounded-xl border border-slate-200/80">
             <div class="text-[11px] font-medium text-slate-500">Ad Videos Goal</div>
-            <div class="text-base font-bold text-slate-900 mt-0.5">12 Videos</div>
+            <div id="profileAdVideosGoalValue" class="text-base font-bold text-slate-900 mt-0.5">—</div>
           </div>
           <div class="bg-white p-3 rounded-xl border border-slate-200/80">
             <div class="text-[11px] font-medium text-slate-500">Store Visits Goal</div>
-            <div class="text-base font-bold text-slate-900 mt-0.5">3 Visits</div>
+            <div id="profileStoreVisitsGoalValue" class="text-base font-bold text-slate-900 mt-0.5">—</div>
+          </div>
+          <div class="bg-amber-50/40 p-3 rounded-xl border border-amber-200">
+            <div class="text-[11px] font-medium text-amber-700">Closed Period</div>
+            <div id="profileClosedPeriodValue" class="text-xs font-bold text-amber-900 mt-1">—</div>
           </div>
         </div>
       </div>

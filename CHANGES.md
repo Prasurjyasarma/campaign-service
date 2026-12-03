@@ -55,3 +55,7 @@
 | F8 | Plan for the goals | - Drafts planned `0.5` for Store visits (required `3`) and `1.5` for Ad videos (required `12`).<br>- Revisit creator counts and explain how they were decided. | Done | Added 3-column spots table (Min Spots, Max Spots per budget, Req Spots to achieve goal) in the center of each draft card, moved action buttons to the right, and added a note explaining the default of 1 spot. |
 | F9 | Builds that never finish | - Decide and document what happens when extraction never returns or the server restarts while a build is processing.<br>- Handle these cases or explicitly explain why the limitation is accepted. | Pending | |
 | F10 | Keep documentation in sync with code | - Update the breaking-cases list.<br>- Mark each case as tested, handled, or accepted (with a reason).<br>- Rank cases by impact and add any new cases discovered during fixes.<br>- Remove committed `dist/`, the local database file, and `.DS_Store` files. | Pending | |
+
+## Part 2: Correction from the brand
+
+Wicker Park is closed for renovation from December 8 to 14. No store visits can happen on those days.

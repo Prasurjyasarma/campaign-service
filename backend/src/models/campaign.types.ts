@@ -19,11 +19,18 @@ export const systemClock: Clock = {
   now: () => new Date(),
 };
 
+export interface ClosedPeriod {
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  reason?: string;
+}
+
 export interface BrandLocation {
   id: string;
   name: string;
   address?: string;
   openingHours: Record<string, string | string[]>;
+  closedPeriods?: ClosedPeriod[];
 }
 
 export interface BrandProduct {

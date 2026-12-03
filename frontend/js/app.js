@@ -592,3 +592,37 @@ function setBuildStatus(message, type) {
   buildStatusEl.className = `mt-4 p-3.5 rounded-xl text-sm border ${styles[type] || styles.info}`;
   buildStatusEl.classList.remove('hidden');
 }
+
+function renderBrandProfilePanel(profile, monthKey) {
+  if (!profile) return;
+  const activeMonth = monthKey || Object.keys(profile.existingCommitments || {}).sort().pop() || '';
+  const commitments = (profile.existingCommitments && profile.existingCommitments[activeMonth]) ?? 0;
+  const available = Math.max(0, profile.monthlyCashBudget - commitments);
+
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  const formatUsd = (n) =>
+    Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+  setText('profileTimezone', `Timezone: ${profile.timezone}`);
+  setText('profileBudgetValue', formatUsd(profile.monthlyCashBudget));
+  setText('profileCommitmentsValue', formatUsd(commitments));
+  setText('profileAvailableLabel', activeMonth ? `Available (${activeMonth})` : 'Available');
+  setText('profileAvailableValue', formatUsd(available));
+  setText('profileCompletionRateValue', `${Math.round(profile.completionRate * 100)}%`);
+  setText('profileAdVideosGoalValue', `${profile.monthlyGoals.adVideos} Videos`);
+  setText('profileStoreVisitsGoalValue', `${profile.monthlyGoals.storeVisits} Visits`);
+
+  const closedEntries = (profile.locations || []).flatMap((loc) =>
+    (loc.closedPeriods || []).map((cp) => {
+      const reason = cp.reason ? ` (${cp.reason})` : '';
+      return `${loc.name}: ${cp.startDate} to ${cp.endDate}${reason}`;
+    }),
+  );
+  setText('profileClosedPeriodValue', closedEntries.length > 0 ? closedEntries.join('; ') : 'None');
+}
+
+getBrandProfile().then((profile) => renderBrandProfilePanel(profile));
